@@ -1,0 +1,6 @@
+{
+  "name": "فیکس‌یار کلادفلار | Cloudflare Turnstile Doctor",
+  "description": "ابزار عیب‌یابی زنده و سازنده اپلیکیشن رفع خودکار خطاها و کپچای کلادفلار (Turnstile) در ویندوز و مرورگرها",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
