@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, Download, ShieldAlert, Terminal } from 'lucide-react';
+import { Check, Code2, Copy, Download, GitBranch, ShieldAlert, Terminal } from 'lucide-react';
 import type { RepairModuleId } from '../utils/diagnostics';
+import {
+  generateCSharpDoctorSource,
+  generateGitHubReleaseWorkflowYml,
+  generatePortableCSharpBat,
+} from '../utils/csharpGenerator';
 import {
   REPAIR_MODULES,
   generateBatLauncher,
@@ -37,6 +42,7 @@ export function WindowsAppBuilderView({
   const [dnsProvider, setDnsProvider] = useState<'cloudflare' | 'google'>('cloudflare');
   const [closeBrowsersAutomatically, setCloseBrowsersAutomatically] = useState(false);
   const [launchCleanBrowserTest, setLaunchCleanBrowserTest] = useState(true);
+  const [previewMode, setPreviewMode] = useState<'csharp' | 'powershell' | 'github'>('csharp');
   const [copiedCode, setCopiedCode] = useState(false);
   const [lastDownloaded, setLastDownloaded] = useState<string | null>(null);
 
@@ -60,6 +66,15 @@ export function WindowsAppBuilderView({
   );
 
   const psPreview = useMemo(() => generatePowerShellFixer(config), [config]);
+  const csPreview = useMemo(() => generateCSharpDoctorSource(config), [config]);
+  const ghWorkflowPreview = useMemo(() => generateGitHubReleaseWorkflowYml(), []);
+
+  const activePreviewCode =
+    previewMode === 'csharp'
+      ? csPreview
+      : previewMode === 'powershell'
+        ? psPreview
+        : ghWorkflowPreview;
 
   const toggleModule = (id: RepairModuleId) => {
     if (selectedModules.includes(id)) {
@@ -79,15 +94,26 @@ export function WindowsAppBuilderView({
     }
   };
 
+  const handleDownloadPortableCSharpBat = () => {
+    const content = generatePortableCSharpBat(config);
+    downloadTextFile('CloudflareDoctor_Portable_CS.bat', content);
+    setLastDownloaded('CloudflareDoctor_Portable_CS.bat');
+  };
+
+  const handleDownloadCSharpSource = () => {
+    downloadTextFile('CloudflareDoctor.cs', csPreview);
+    setLastDownloaded('CloudflareDoctor.cs');
+  };
+
   const handleDownloadBat = () => {
     const content = generateBatLauncher(config);
     downloadTextFile('CloudflareDoctor_AutoFix.bat', content);
     setLastDownloaded('CloudflareDoctor_AutoFix.bat');
   };
 
-  const handleDownloadPs1 = () => {
-    downloadTextFile('CloudflareDoctor.ps1', psPreview);
-    setLastDownloaded('CloudflareDoctor.ps1');
+  const handleDownloadWorkflow = () => {
+    downloadTextFile('release.yml', ghWorkflowPreview);
+    setLastDownloaded('release.yml');
   };
 
   const handleDownloadCleanBrowser = () => {
@@ -98,7 +124,7 @@ export function WindowsAppBuilderView({
 
   const handleCopyScript = async () => {
     try {
-      await navigator.clipboard.writeText(psPreview);
+      await navigator.clipboard.writeText(activePreviewCode);
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 2000);
     } catch {
@@ -109,41 +135,64 @@ export function WindowsAppBuilderView({
   return (
     <div className="space-y-8">
       {/* Header & Download Actions */}
-      <section className="rounded-xl border border-white/[0.08] bg-[#131A26] p-6 sm:p-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+      <section className="rounded-xl border border-white/[0.08] bg-[#131A26] p-6 sm:p-8 space-y-5">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2 max-w-2xl">
             <p className="text-xs font-medium text-slate-400">
-              اپلیکیشن مستقل ویندوز · بدون نیاز به نصب پیش‌نیاز · دارای پشتیبان‌گیری خودکار قبل از تغییر
+              اپلیکیشن بومی C# ویندوز · کامپایل خودکار به فایل پورتابل EXE روی ویندوز بدون نیاز به نصب SDK
             </p>
             <h1 className="text-2xl font-bold text-white [text-wrap:balance]">
-              ساخت و دانلود اپلیکیشن ویندوز رفع خودکار کلادفلار
+              دریافت اپلیکیشن پورتابل ویندوز (C# / .bat) و فایل ریلیز گیتهاب
             </h1>
             <p className="text-sm leading-7 text-slate-300">
-              فایل دانلودشده را روی ویندوز ۱۰ یا ۱۱ اجرا (دابل‌کلیک) کنید؛ ابزار به صورت خودکار با
-              دسترسی Administrator باز شده، تمام دلایل گیر کردن کپچای کلادفلار را اسکن و تعمیر
-              می‌کند و قبل از هر تغییری از فایل Hosts و تنظیمات پراکسی بکاپ می‌گیرد.
+              فایل <span className="font-mono text-slate-200" dir="ltr">CloudflareDoctor_Portable_CS.bat</span>{' '}
+              یک فایل تکی و پورتابل است که کد کامل سی‌شارپ (WinForms) را با کامپایلر داخلی ویندوز
+              به فایل بومی <span className="font-mono text-slate-200" dir="ltr">CloudflareDoctor.exe</span>{' '}
+              تبدیل و اجرا می‌کند. برای انتشار خودکار در گیتهاب خودتان نیز می‌توانید دو فایل{' '}
+              <span className="font-mono text-slate-200" dir="ltr">CloudflareDoctor.cs</span> و{' '}
+              <span className="font-mono text-slate-200" dir="ltr">release.yml</span> را در مخزن
+              قرار دهید.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0 lg:max-w-md lg:justify-end">
             <button
               type="button"
-              onClick={handleDownloadBat}
+              onClick={handleDownloadPortableCSharpBat}
               disabled={selectedModules.length === 0}
               className="inline-flex items-center gap-2 rounded-lg bg-[#F38020] px-5 py-2.5 text-sm font-semibold text-slate-950 transition-colors duration-150 hover:bg-[#ff943b] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span>دانلود اپ ویندوز (.bat)</span>
+              <span>دانلود اپ پورتابل C# (.bat)</span>
             </button>
 
             <button
               type="button"
-              onClick={handleDownloadPs1}
+              onClick={handleDownloadCSharpSource}
+              disabled={selectedModules.length === 0}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0F17] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/30 hover:text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Code2 className="h-4 w-4" aria-hidden="true" />
+              <span>سورس سی‌شارپ (.cs)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadBat}
               disabled={selectedModules.length === 0}
               className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0F17] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/30 hover:text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Terminal className="h-4 w-4" aria-hidden="true" />
-              <span>اسکریپت PowerShell (.ps1)</span>
+              <span>نسخه PowerShell (.bat)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadWorkflow}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0F17] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/30 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <GitBranch className="h-4 w-4" aria-hidden="true" />
+              <span>ورک‌فلو ریلیز گیتهاب (.yml)</span>
             </button>
 
             <button
@@ -151,15 +200,16 @@ export function WindowsAppBuilderView({
               onClick={handleDownloadCleanBrowser}
               className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0F17] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/30 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>تست با مرورگر تمیز (.bat)</span>
+              <span>تست مرورگر تمیز (.bat)</span>
             </button>
           </div>
         </div>
 
         {lastDownloaded && (
-          <p className="mt-4 text-xs font-medium text-emerald-400" role="status">
-            فایل <span className="font-mono" dir="ltr">{lastDownloaded}</span> آماده و دانلود شد. برای
-            اجرا روی آن کلیک کنید و در پنجره UAC گزینه Yes را بزنید.
+          <p className="text-xs font-medium text-emerald-400" role="status">
+            فایل <span className="font-mono" dir="ltr">{lastDownloaded}</span> دانلود شد. برای اجرای
+            اپ ویندوزی، روی فایل <span className="font-mono" dir="ltr">.bat</span> دابل‌کلیک کنید تا
+            پنجره برنامه باز شود.
           </p>
         )}
       </section>
@@ -288,12 +338,46 @@ export function WindowsAppBuilderView({
           </div>
 
           <div className="rounded-xl border border-white/[0.08] bg-[#131A26] overflow-hidden">
-            <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
-              <span className="text-xs font-medium text-slate-300">پیش‌نمایش کد PowerShell</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
+              <div className="flex items-center gap-1 rounded-md bg-[#0B0F17] p-0.5 border border-white/[0.06]">
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode('csharp')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    previewMode === 'csharp'
+                      ? 'bg-[#1E293B] text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  C# WinForms
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode('powershell')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    previewMode === 'powershell'
+                      ? 'bg-[#1E293B] text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  PowerShell
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewMode('github')}
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    previewMode === 'github'
+                      ? 'bg-[#1E293B] text-white'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  GitHub Release
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={handleCopyScript}
-                aria-label="کپی کد PowerShell"
+                aria-label="کپی کد پیش‌نمایش"
                 className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white cursor-pointer whitespace-nowrap"
               >
                 {copiedCode ? (
@@ -313,7 +397,7 @@ export function WindowsAppBuilderView({
               dir="ltr"
               className="max-h-72 overflow-auto p-4 font-mono text-[11px] leading-5 text-slate-300 bg-[#0B0F17]"
             >
-              <code>{psPreview}</code>
+              <code>{activePreviewCode}</code>
             </pre>
           </div>
 
