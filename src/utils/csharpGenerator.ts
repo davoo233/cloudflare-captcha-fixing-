@@ -558,9 +558,8 @@ export function generateGitHubReleaseWorkflowYml(): string {
     '      - name: Create GitHub Release',
     '        uses: softprops/action-gh-release@v2',
     '        with:',
-    '          tag_name: ${{ github.ref_name == \'main\' && \'v1.0.0\' || github.ref_name }}',
-    '          files: |',
-    '            CloudflareDoctor.exe',
-    '            CloudflareDoctor_Portable_CS.bat',
+    '          tag_name: ${{ startsWith(github.ref, \'refs/tags/\') && github.ref_name || format(\'v1.0.{0}\', github.run_number) }}',
+    '          name: Cloudflare Turnstile Doctor ${{ startsWith(github.ref, \'refs/tags/\') && github.ref_name || format(\'v1.0.{0}\', github.run_number) }}',
+    '          files: CloudflareDoctor.exe',
   ].join('\n');
 }
