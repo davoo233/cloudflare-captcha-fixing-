@@ -29,7 +29,7 @@ export function generateCSharpDoctorSource(config: WindowsFixConfig): string {
     '        [STAThread]',
     '        private static void Main(string[] args)',
     '        {',
-    '            try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls12; }',
+    '            try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)12288; }',
     '            catch { }',
     '',
     '            if (!IsAdministrator())',
@@ -311,7 +311,7 @@ export function generateCSharpDoctorSource(config: WindowsFixConfig): string {
     '                    foreach (string mf in manifests)',
     '                    {',
     '                        string content = File.ReadAllText(mf);',
-    '                        Match m = Regex.Match(content, "\\"name\\"\\s*:\\s*\\"([^\\"]+)\\"");',
+    '                        Match m = Regex.Match(content, @"""name""\\s*:\\s*""([^""]+)""" );',
     '                        if (m.Success && rx.IsMatch(m.Groups[1].Value))',
     '                        {',
     '                            Log("Potential Turnstile-conflicting extension: " + m.Groups[1].Value, "WARN");',
@@ -563,6 +563,9 @@ export function generateGitHubReleaseWorkflowYml(): string {
     '        with:',
     '          tag_name: ${{ startsWith(github.ref, \'refs/tags/\') && github.ref_name || format(\'v1.0.{0}\', github.run_number) }}',
     '          name: Cloudflare Turnstile Doctor ${{ startsWith(github.ref, \'refs/tags/\') && github.ref_name || format(\'v1.0.{0}\', github.run_number) }}',
-    '          files: CloudflareDoctor.exe',
+    '          target_commitish: ${{ github.sha }}',
+    '          files: |',
+    '            CloudflareDoctor.exe',
+    '            CloudflareDoctor_Portable_CS.bat',
   ].join('\n');
 }

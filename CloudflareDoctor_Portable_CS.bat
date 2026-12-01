@@ -36,7 +36,7 @@ namespace CloudflareTurnstileDoctor
         [STAThread]
         private static void Main(string[] args)
         {
-            try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls12; }
+            try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)12288; }
             catch { }
 
             if (!IsAdministrator())
@@ -318,7 +318,7 @@ namespace CloudflareTurnstileDoctor
                     foreach (string mf in manifests)
                     {
                         string content = File.ReadAllText(mf);
-                        Match m = Regex.Match(content, "\"name\"\s*:\s*\"([^\"]+)\"");
+                        Match m = Regex.Match(content, @"""name""\s*:\s*""([^""]+)""" );
                         if (m.Success && rx.IsMatch(m.Groups[1].Value))
                         {
                             Log("Potential Turnstile-conflicting extension: " + m.Groups[1].Value, "WARN");
