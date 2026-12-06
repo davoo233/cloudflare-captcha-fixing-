@@ -135,7 +135,7 @@ export interface LiveScanBundle {
 export async function runFullLiveDiagnostic(
   onProgress?: (stepLabel: string) => void
 ): Promise<LiveScanBundle> {
-  onProgress?.('در حال سنجش اختلاف ساعت سیستم با سرور...');
+  onProgress?.('Measuring system UTC clock drift against server...');
   const t0 = performance.now();
   const clientStartMs = Date.now();
   let clockCheck: DiagnosticCheck;
@@ -149,16 +149,16 @@ export async function runFullLiveDiagnostic(
     clockCheck = {
       id: 'clock-drift',
       category: 'clock',
-      title: 'همگام‌سازی ساعت و تایم‌استمپ سیستم',
+      title: 'System UTC Clock & Timestamp Sync',
       status: 'warn',
       measuredValue: 'Unreachable',
       expectedValue: '< 15.00s',
-      detail: 'ارتباط با سرویس زمان‌سنجی سرور برقرار نشد.',
+      detail: 'Could not reach the server time-sync endpoint.',
       recommendedModules: ['ntp_clock_sync'],
     };
   }
 
-  onProgress?.('در حال بررسی هدرها، WebGL، کوکی‌ها و دسترسی Turnstile...');
+  onProgress?.('Checking headers, WebGL, cookies, and Turnstile reachability...');
   const [inspectRes, probeRes, indexedDbAvailable, scriptProbe, traceProbe] = await Promise.all([
     fetch('/api/inspect-request', { cache: 'no-store' })
       .then((r) => (r.ok ? (r.json() as Promise<ServerRequestInspect>) : null))
@@ -199,7 +199,7 @@ export async function runFullLiveDiagnostic(
     clientTraceCountry: traceProbe.country,
   };
 
-  onProgress?.('در حال جمع‌بندی علل ریشه‌ای...');
+  onProgress?.('Aggregating root-cause findings...');
   const browserChecks = evaluateBrowserChecks(browserEnv, inspectRes || undefined);
   const serverChecks = probeRes ? evaluateServerProbe(probeRes) : [];
 
@@ -208,6 +208,6 @@ export async function runFullLiveDiagnostic(
     serverInspect: inspectRes,
     serverProbe: probeRes,
     browserEnv,
-    scannedAt: new Date().toLocaleTimeString('fa-IR', { hour12: false }),
+    scannedAt: new Date().toLocaleTimeString('en-US', { hour12: false }),
   };
 }

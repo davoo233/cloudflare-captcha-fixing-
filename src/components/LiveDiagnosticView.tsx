@@ -21,18 +21,18 @@ interface LiveDiagnosticViewProps {
 const SYMPTOM_OPTIONS: Array<{ id: SymptomType; label: string; hint: string }> = [
   {
     id: 'stuck_verifying',
-    label: 'گیر کردن روی Verifying...',
-    hint: 'چرخش بی‌انتهای دایره سبز و نمایش Stuck? Troubleshoot',
+    label: 'Stuck on Verifying...',
+    hint: 'Endless spinner or "Verifying... Stuck? Troubleshoot" message',
   },
   {
     id: 'failed_loop',
-    label: 'خطای Failed و تکرار کپچا',
-    hint: 'رد شدن خودکار کپچا یا ریست شدن صفحه پس از چند ثانیه',
+    label: 'Verification failed Loop',
+    hint: 'Red exclamation badge ("! Verification failed") or infinite challenge reset',
   },
   {
     id: 'network_error',
-    label: 'عدم بارگذاری ویجت کلادفلار',
-    hint: 'نمایش صفحه سفید، تایم‌اوت یا خطای اتصال شبکه',
+    label: 'Widget Fails to Load',
+    hint: 'Blank challenge box, script timeout, or connection blocked error',
   },
 ];
 
@@ -41,7 +41,7 @@ function StatusIndicator({ status }: { status: DiagnosticStatus }) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400 whitespace-nowrap">
         <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>سالم</span>
+        <span>Pass</span>
       </span>
     );
   }
@@ -49,14 +49,14 @@ function StatusIndicator({ status }: { status: DiagnosticStatus }) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-400 whitespace-nowrap">
         <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>هشدار</span>
+        <span>Warning</span>
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-400 whitespace-nowrap">
       <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>خطا</span>
+      <span>Failed</span>
     </span>
   );
 }
@@ -79,26 +79,27 @@ export function LiveDiagnosticView({
         <div className="lg:col-span-8 flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#131A26] p-6 sm:p-8">
           <div className="space-y-4">
             <p className="text-xs font-medium text-slate-400">
-              عیب‌یاب کلادفلار Turnstile · ویندوز ۱۰ و ۱۱ · مرورگرهای کروم، اج، بریو و فایرفاکس
+              Cloudflare Turnstile Troubleshooter · Windows 10 &amp; 11 · Chrome, Edge, Brave &amp; Firefox
             </p>
             <h1 className="text-2xl font-bold leading-snug text-white sm:text-3xl [text-wrap:balance]">
-              رفع خودکار گیر کردن و Fail شدن کپچای کلادفلار در ویندوز و مرورگر
+              Diagnose &amp; Auto-Fix Cloudflare Turnstile Captcha Failures on Windows
             </h1>
             <p className="max-w-2xl text-sm leading-7 text-slate-300">
-              ابتدا مرورگر و شبکه فعلی خود را به صورت زنده اسکن کنید تا اختلاف ساعت، اختلال DNS،
-              تداخل IPv6/VPN، مسدودسازی Canvas/WebGL و کوکی‌ها بررسی شود؛ سپس اپلیکیشن اجرایی
-              ویندوز را با یک کلیک دانلود کنید تا کل سیستم و مرورگرها به صورت خودکار تعمیر شوند.
+              Run a live browser and network check for clock drift, DNS hijacking, IPv6/VPN
+              conflicts, WebGL/Canvas blocking, and storage locks — then download the native
+              Windows C# Doctor utility to repair system, TLS, network, and browser settings
+              automatically.
             </p>
           </div>
 
           <div className="mt-8 space-y-4">
             <div>
               <span className="mb-2 block text-xs font-medium text-slate-400">
-                نوع خطای مشاهده‌شده در سایت‌ها:
+                Failure pattern you are seeing:
               </span>
               <div
                 role="radiogroup"
-                aria-label="نوع خطای کلادفلار"
+                aria-label="Cloudflare symptom type"
                 className="flex flex-wrap items-center gap-2 rounded-lg bg-[#0B0F17] p-1.5 border border-white/[0.06]"
               >
                 {SYMPTOM_OPTIONS.map((opt) => {
@@ -138,7 +139,7 @@ export function LiveDiagnosticView({
                 ) : (
                   <Play className="h-4 w-4" aria-hidden="true" />
                 )}
-                <span>{isScanning ? 'در حال بررسی سیستم...' : 'شروع اسکن زنده مرورگر و اتصال'}</span>
+                <span>{isScanning ? 'Scanning system...' : 'Run Live Browser & Network Scan'}</span>
               </button>
 
               <button
@@ -157,7 +158,7 @@ export function LiveDiagnosticView({
                 className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0F17] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/30 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
-                <span>ساخت و دانلود اپ ویندوز</span>
+                <span>Build &amp; Download Windows App</span>
               </button>
             </div>
 
@@ -169,29 +170,29 @@ export function LiveDiagnosticView({
           </div>
         </div>
 
-        {/* Reference Error Panel matching user screenshot */}
+        {/* Reference Error Panel */}
         <div className="lg:col-span-4 flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#131A26] p-6">
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-white">الگوی خطای هدف (Turnstile Stuck)</h2>
+            <h2 className="text-sm font-semibold text-white">Target Error Pattern</h2>
             <p className="text-xs leading-6 text-slate-400">
-              زمانی که ویجت امنیتی کلادفلار روی وضعیت Verifying... متوقف می‌شود یا پیغام Failed
-              می‌دهد، معمولاً یک یا چند مورد از ساعت سیستم، IPv6 در VPN، کش QUIC یا افزونه مرورگر
-              مقصر است.
+              When Cloudflare Turnstile stalls on Verifying... or displays Verification failed, the
+              culprit is typically system clock skew, TLS MITM inspection, VPN IPv6/IP rotation,
+              broken QUIC/HTTP3, or conflicting browser extensions.
             </p>
           </div>
 
-          <div className="my-5 overflow-hidden rounded-lg border border-white/10 bg-white/95 p-3">
+          <div className="my-5 overflow-hidden rounded-lg border border-white/10 bg-[#0B0F17] p-3">
             <img
-              src="/assets/aistudio/Screenshot_27_e080f5eb.png"
-              alt="نمونه خطای گیر کردن کپچای کلادفلار روی Verifying... Stuck? Troubleshoot"
+              src="/assets/aistudio/Screenshot_80_77d0a91f.png"
+              alt="Cloudflare Turnstile Verification failed Troubleshoot error widget"
               referrerPolicy="no-referrer"
               className="mx-auto h-auto w-full max-w-[300px] rounded object-contain"
             />
           </div>
 
           <div className="flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs text-slate-400">
-            <span>آخرین اسکن</span>
-            <span className="font-mono tabular-nums text-slate-200" dir="ltr">
+            <span>Last scan</span>
+            <span className="font-mono tabular-nums text-slate-200">
               {scanResult ? scanResult.scannedAt : '---'}
             </span>
           </div>
@@ -201,19 +202,17 @@ export function LiveDiagnosticView({
       {/* Diagnostic Results Section */}
       {!scanResult && !isScanning && (
         <section className="rounded-xl border border-white/[0.08] bg-[#131A26] p-8 text-center">
-          <h2 className="text-base font-semibold text-white">آماده بررسی زنده مرورگر و شبکه</h2>
+          <h2 className="text-base font-semibold text-white">Ready to Inspect Browser &amp; Network</h2>
           <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-400">
-            برای دریافت گزارش دقیق از وضعیت ساعت سیستم، دسترسی به{' '}
-            <span className="font-mono text-slate-300" dir="ltr">
-              challenges.cloudflare.com
-            </span>
-            ، وضعیت WebGL، کوکی‌ها و ناهماهنگی هدرها، دکمه «شروع اسکن زنده» را بزنید.
+            Click &ldquo;Run Live Browser &amp; Network Scan&rdquo; to verify UTC clock accuracy,{' '}
+            <span className="font-mono text-slate-300">challenges.cloudflare.com</span>{' '}
+            reachability, WebGL hardware acceleration, storage state, and HTTP Client Hints.
           </p>
         </section>
       )}
 
       {scanResult && summary && (
-        <section className="space-y-6" aria-label="نتایج اسکن زنده">
+        <section className="space-y-6" aria-label="Live scan results">
           {/* Diagnosis Summary Banner */}
           <div className="rounded-xl border border-white/[0.08] bg-[#131A26] p-6">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
@@ -229,17 +228,17 @@ export function LiveDiagnosticView({
                     }
                   >
                     {summary.overallState === 'critical'
-                      ? 'اختلال بحرانی شناسایی شد'
+                      ? 'Critical issue detected'
                       : summary.overallState === 'warning'
-                        ? 'موارد نیازمند بهینه‌سازی یافت شد'
-                        : 'محیط این برگه سالم است'}
+                        ? 'Optimization warnings found'
+                        : 'Browser environment healthy'}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">سالم: {summary.passCount}</span>
+                  <span className="tabular-nums">Pass: {summary.passCount}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">هشدار: {summary.warnCount}</span>
+                  <span className="tabular-nums">Warn: {summary.warnCount}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">خطا: {summary.failCount}</span>
+                  <span className="tabular-nums">Fail: {summary.failCount}</span>
                 </div>
                 <h2 className="text-lg font-bold text-white">{summary.primarySuspectTitle}</h2>
                 <p className="text-sm leading-7 text-slate-300">{summary.primarySuspectReason}</p>
@@ -252,14 +251,14 @@ export function LiveDiagnosticView({
                   className="inline-flex items-center gap-2 rounded-lg bg-[#F38020] px-5 py-2.5 text-sm font-semibold text-slate-950 transition-colors duration-150 hover:bg-[#ff943b] whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>ساخت اپ ویندوز با {summary.recommendedModules.length} ماژول پیشنهادی</span>
+                  <span>Build Windows App ({summary.recommendedModules.length} modules)</span>
                 </button>
               </div>
             </div>
 
             {summary.recommendedModules.length > 0 && (
               <div className="mt-5 border-t border-white/[0.06] pt-4 text-xs text-slate-400">
-                <span>ماژول‌های پیشنهادی برای رفع خودکار: </span>
+                <span>Recommended automated repair modules: </span>
                 <span className="text-slate-200">
                   {summary.recommendedModules
                     .map((id) => REPAIR_MODULES.find((m) => m.id === id)?.title || id)
@@ -272,18 +271,18 @@ export function LiveDiagnosticView({
           {/* High-Density Telemetry Table */}
           <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#131A26]">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] px-6 py-4">
-              <h3 className="text-sm font-semibold text-white">جزئیات سنجش زنده سیستم و مرورگر</h3>
+              <h3 className="text-sm font-semibold text-white">Live Browser &amp; Network Telemetry</h3>
               {scanResult.serverInspect && (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                  <span>آی‌پی مشاهده‌شده:</span>
-                  <span className="font-mono tabular-nums text-slate-200" dir="ltr">
+                  <span>Observed IP:</span>
+                  <span className="font-mono tabular-nums text-slate-200">
                     {scanResult.serverInspect.observedIp}
                   </span>
                   {scanResult.serverProbe?.trace.data?.colo && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span>سرور لبه:</span>
-                      <span className="font-mono text-slate-200" dir="ltr">
+                      <span>Edge Colo:</span>
+                      <span className="font-mono text-slate-200">
                         {scanResult.serverProbe.trace.data.colo}
                       </span>
                     </>
@@ -293,13 +292,13 @@ export function LiveDiagnosticView({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-right text-sm">
+              <table className="w-full text-left text-sm">
                 <thead className="border-b border-white/[0.06] bg-[#0B0F17]/60 text-xs text-slate-400">
                   <tr>
-                    <th className="px-6 py-3 font-medium">مورد بررسی‌شده</th>
-                    <th className="px-4 py-3 font-medium">وضعیت</th>
-                    <th className="px-4 py-3 font-medium">مقدار اندازه‌گیری‌شده</th>
-                    <th className="px-6 py-3 font-medium">توضیح فنی</th>
+                    <th className="px-6 py-3 font-medium">Check</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">Measured</th>
+                    <th className="px-6 py-3 font-medium">Technical Detail</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.06]">
@@ -311,10 +310,7 @@ export function LiveDiagnosticView({
                       <td className="px-4 py-4">
                         <StatusIndicator status={check.status} />
                       </td>
-                      <td
-                        className="px-4 py-4 font-mono text-xs tabular-nums text-slate-300 whitespace-nowrap"
-                        dir="ltr"
-                      >
+                      <td className="px-4 py-4 font-mono text-xs tabular-nums text-slate-300 whitespace-nowrap">
                         {check.measuredValue}
                       </td>
                       <td className="px-6 py-4 text-xs leading-6 text-slate-300 min-w-[260px]">

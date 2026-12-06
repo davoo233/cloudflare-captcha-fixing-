@@ -23,52 +23,59 @@ export interface RepairModuleMeta {
 export const REPAIR_MODULES: RepairModuleMeta[] = [
   {
     id: 'ntp_clock_sync',
-    title: 'همگام‌سازی خودکار ساعت ویندوز (NTP Sync)',
-    description: 'راه‌اندازی مجدد سرویس W32Time و تنظیم دقیق ساعت با سرور time.cloudflare.com / time.windows.com.',
+    title: 'Windows NTP Clock & Timezone Alignment',
+    description:
+      'Enables SeSystemtimePrivilege, syncs Windows UTC clock to Cloudflare/NTP atomic time, and aligns Windows timezone to your exit IP country.',
     requiresAdmin: true,
-    impactNote: 'رفع خطای انقضای توکن Turnstile',
+    impactNote: 'Fixes Turnstile token timestamp expiration',
   },
   {
     id: 'dns_hosts_clean',
-    title: 'پاک‌سازی فایل Hosts و تنظیم DNS امن',
-    description: 'پشتیبان‌گیری و حذف رکوردهای مسدودکننده cloudflare از فایل Hosts، تخلیه کش DNS و ست کردن DNS امن.',
+    title: 'Hosts File Cleanup & Secure DNS + DoH',
+    description:
+      'Backs up and strips Cloudflare blocks from Windows hosts, flushes DNS cache, and configures 1.1.1.1 / 8.8.8.8 with Windows 11 DoH auto-upgrade.',
     requiresAdmin: true,
-    impactNote: 'رفع خطای بارگذاری challenges.cloudflare.com',
+    impactNote: 'Fixes challenges.cloudflare.com resolution failures',
   },
   {
     id: 'winsock_proxy_reset',
-    title: 'ریست Winsock، TCP/IP و حذف پراکسی‌های جا‌مانده VPN',
-    description: 'پاک‌سازی پراکسی‌های خراب WinHTTP/WinINET (باقی‌مانده از VPNهای خاموش) و بازنشانی پشته شبکه ویندوز.',
+    title: 'Winsock Reset, MTU Clamp & Stale Proxy Removal',
+    description:
+      'Resets Winsock and WinHTTP proxies left behind by crashed VPNs, normalizes TCP autotuning, and clamps fragmented VPN MTU.',
     requiresAdmin: true,
-    impactNote: 'رفع گیر کردن شبکه و تداخل تونل',
+    impactNote: 'Fixes stalled connections and tunnel drops',
   },
   {
     id: 'ipv6_stabilize',
-    title: 'رفع تداخل IPv6 Dual-Stack و Teredo در کنار VPN',
-    description: 'تنظیم اولویت IPv4 و بررسی تونل‌های ناقص IPv6 که باعث ارسال دو آی‌پی متفاوت به کلادفلار می‌شوند.',
+    title: 'Instant IPv6 Unbind & Teredo/6to4 Leak Fix',
+    description:
+      'Unbinds ms_tcpip6 on adapters without requiring a reboot and disables Teredo/6to4/ISATAP so VPN traffic cannot split across dual IPv4/IPv6 paths.',
     requiresAdmin: true,
-    impactNote: 'رفع حلقه بی‌پایان Verifying در زمان اتصال VPN',
+    impactNote: 'Fixes Verifying loops and IP mismatch errors',
   },
   {
     id: 'tls_cert_repair',
-    title: 'به‌روزرسانی گواهی‌های ریشه و بررسی رهگیری آنتی‌ویروس',
-    description: 'تازه‌سازی Root Certificates ویندوز، فعال‌سازی TLS 1.2/1.3 و شناسایی گواهی‌های HTTPS آنتی‌ویروس.',
+    title: 'Live TLS MITM Inspection & Root Cert Refresh',
+    description:
+      'Performs a live TLS handshake to challenges.cloudflare.com to catch antivirus/AdGuard SSL MITM interception, enables TLS 1.2/1.3, and updates Windows Root certs.',
     requiresAdmin: true,
-    impactNote: 'رفع خطای Handshake و گواهی SSL',
+    impactNote: 'Catches JA4 TLS spoofing & handshake errors',
   },
   {
     id: 'browser_cache_quic',
-    title: 'پاک‌سازی کش کلادفلار، Service Worker و غیرفعال‌سازی QUIC مشکل‌دار',
-    description: 'حذف کش و Service Workerهای خراب دامنه‌های Cloudflare بدون حذف رمزها و بوکمارک‌ها + غیرفعال کردن QUIC ناپایدار.',
+    title: 'Browser Policy (QUIC=0, HWA=1) & Cache Wipe',
+    description:
+      'Re-enables disabled Hardware Acceleration in Local State, clears corrupted Service Worker/GPU/Code Caches, configures Firefox user.js, and disables QUIC policy.',
     requiresAdmin: false,
-    impactNote: 'رفع گیر کردن کپچا در مرورگر',
+    impactNote: 'Fixes browser-side Turnstile loops & WebGL fails',
   },
   {
     id: 'extension_audit',
-    title: 'اسکن افزونه‌های مزاحم مرورگر (Fingerprint / Blocker)',
-    description: 'بررسی manifest افزونه‌های نصب‌شده برای یافتن CanvasBlocker، UA Switcher، WebRTC Leak Shield و مسدودسازهای تهاجمی.',
+    title: 'Browser Extension Conflict Audit',
+    description:
+      'Scans Chrome, Edge, and Brave extension manifests (resolving localized _locales names) for CanvasBlocker, UA switchers, WebRTC blockers, and ad blockers.',
     requiresAdmin: false,
-    impactNote: 'شناسایی دقیق افزونه عامل Fail شدن کپچا',
+    impactNote: 'Pinpoints extensions causing Verification failed',
   },
 ];
 

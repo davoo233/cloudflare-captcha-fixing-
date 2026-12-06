@@ -9,9 +9,9 @@ interface HeaderProps {
 
 export function Header({ activeTab, onTabChange, onQuickScan, isScanning }: HeaderProps) {
   const navItems: Array<{ id: AppTab; label: string }> = [
-    { id: 'diagnostic', label: 'تشخیص زنده' },
-    { id: 'builder', label: 'ساخت اپ ویندوز' },
-    { id: 'causes', label: 'دلایل و راهنما' },
+    { id: 'diagnostic', label: 'Live Diagnostics' },
+    { id: 'builder', label: 'Windows App Builder' },
+    { id: 'causes', label: 'Causes & Guides' },
   ];
 
   return (
@@ -22,11 +22,11 @@ export function Header({ activeTab, onTabChange, onQuickScan, isScanning }: Head
           onClick={() => onTabChange('diagnostic')}
           className="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#F38020]"
         >
-          فیکس‌یار کلادفلار
+          Cloudflare Turnstile Doctor
         </button>
 
         <nav
-          aria-label="ناوبری اصلی"
+          aria-label="Primary navigation"
           className="hidden md:flex items-center gap-6 text-sm font-medium"
         >
           {navItems.map((item) => {
@@ -55,13 +55,13 @@ export function Header({ activeTab, onTabChange, onQuickScan, isScanning }: Head
             disabled={isScanning}
             className="rounded-lg bg-[#F38020] px-4 py-2 text-xs font-semibold text-slate-950 transition-colors duration-150 hover:bg-[#ff943b] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F38020]"
           >
-            {isScanning ? 'در حال اسکن...' : 'اسکن خودکار مرورگر'}
+            {isScanning ? 'Scanning...' : 'Quick Browser Scan'}
           </button>
         </div>
       </div>
 
       <nav
-        aria-label="ناوبری موبایل"
+        aria-label="Mobile navigation"
         className="flex md:hidden items-center justify-around border-t border-white/[0.06] px-4 py-2 text-xs font-medium"
       >
         {navItems.map((item) => {

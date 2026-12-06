@@ -21,14 +21,14 @@ function makeHealthyEnv(): BrowserEnvInput {
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0',
     userAgentPlatformHint: 'Windows',
     platform: 'Win32',
-    timezone: 'Asia/Tehran',
-    language: 'fa-IR',
+    timezone: 'America/New_York',
+    language: 'en-US',
     hardwareConcurrency: 8,
     deviceMemory: 8,
     clientTurnstileScriptOk: true,
     clientTurnstileLatencyMs: 320,
     clientTraceOk: true,
-    clientTraceCountry: 'IR',
+    clientTraceCountry: 'US',
   };
 }
 

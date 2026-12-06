@@ -1,5 +1,5 @@
 @echo off
-title Cloudflare Turnstile Doctor - Portable C# Windows App Builder
+title Cloudflare Turnstile Doctor v3.0 - Portable C# Windows App Builder
 setlocal
 set "EXE_FILE=%~dp0CloudflareDoctor.exe"
 if exist "%EXE_FILE%" ( start "" "%EXE_FILE%" & exit /b 0 )
@@ -14,8 +14,8 @@ if %ERRORLEVEL% NEQ 0 ( echo Build failed. & pause & exit /b %ERRORLEVEL% )
 start "" "%EXE_FILE%"
 exit /b 0
 REM --- C# SOURCE CODE PAYLOAD BELOW ---
-// Cloudflare Turnstile Doctor - Native C# Windows Desktop Application
-// Target: .NET Framework 4.x csc.exe (C# 5 strict compatibility)
+// Cloudflare Turnstile Doctor v3.0 - Deep Root-Cause Analyzer & Auto-Fixer
+// Target: .NET Framework 4.x csc.exe (Strict C# 5 compatibility)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -23,8 +23,10 @@ using System.Drawing;
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using System.Text;
@@ -50,8 +52,52 @@ namespace CloudflareTurnstileDoctor
             public ushort wMilliseconds;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct LUID
+        {
+            public uint LowPart;
+            public int HighPart;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct TOKEN_PRIVILEGES
+        {
+            public int PrivilegeCount;
+            public LUID Luid;
+            public int Attributes;
+        }
+
         [DllImport("kernel32.dll", SetLastError = true)]
         internal static extern bool SetSystemTime(ref SYSTEMTIME st);
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        internal static extern IntPtr GetCurrentProcess();
+
+        [DllImport("advapi32.dll", ExactSpelling = true, SetLastError = true)]
+        internal static extern bool OpenProcessToken(IntPtr h, int acc, ref IntPtr phtok);
+
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        internal static extern bool LookupPrivilegeValue(string host, string name, ref LUID pluid);
+
+        [DllImport("advapi32.dll", ExactSpelling = true, SetLastError = true)]
+        internal static extern bool AdjustTokenPrivileges(IntPtr htok, bool disall, ref TOKEN_PRIVILEGES newst, int len, IntPtr prev, IntPtr relen);
+
+        internal static bool EnableSystemTimePrivilege()
+        {
+            try
+            {
+                IntPtr htok = IntPtr.Zero;
+                if (!OpenProcessToken(GetCurrentProcess(), 0x0028, ref htok)) return false;
+                LUID luid = new LUID();
+                if (!LookupPrivilegeValue(null, "SeSystemtimePrivilege", ref luid)) return false;
+                TOKEN_PRIVILEGES tp = new TOKEN_PRIVILEGES();
+                tp.PrivilegeCount = 1;
+                tp.Luid = luid;
+                tp.Attributes = 0x00000002;
+                return AdjustTokenPrivileges(htok, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero);
+            }
+            catch { return false; }
+        }
     }
 
     internal static class Program
@@ -59,8 +105,8 @@ namespace CloudflareTurnstileDoctor
         [STAThread]
         private static void Main(string[] args)
         {
-            try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)12288; }
-            catch { }
+            try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; } catch { }
+            try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)12288; } catch { }
 
             if (!IsAdministrator())
             {
@@ -100,45 +146,54 @@ namespace CloudflareTurnstileDoctor
     {
         private TextBox logBox;
         private TextBox urlInput;
+        private CheckBox chkKillBrowsers;
+        private CheckBox chkDisableIpv6;
+        private CheckBox chkAlignTimezone;
         private Button btnScan;
         private Button btnFix;
         private Button btnCleanBrowser;
         private Button btnOpenBackup;
         private Label statusLabel;
+        private Label verdictLabel;
         private ProgressBar progressBar;
         private string backupDir;
         private volatile bool isBusy;
 
+        // Discovered root causes during Deep Scan
+        private List<string> rootCauses = new List<string>();
+        private string detectedEdgeCountry = "";
+        private int recommendedMtu = 0;
+
         public MainForm()
         {
-            this.Text = "Cloudflare Turnstile Doctor - Windows & Browser Auto-Fixer";
-            this.Size = new Size(840, 640);
-            this.MinimumSize = new Size(740, 540);
+            this.Text = "Cloudflare Turnstile Doctor v3.0 - Deep Root-Cause Analyzer & Auto-Fixer";
+            this.Size = new Size(880, 700);
+            this.MinimumSize = new Size(760, 580);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Color.FromArgb(11, 15, 23);
             this.ForeColor = Color.FromArgb(241, 245, 249);
 
             Label header = new Label();
-            header.Text = "Cloudflare Turnstile Doctor (Full System + Browser Repair)";
+            header.Text = "Cloudflare Turnstile Doctor v3.0 (Deep Network, TLS, VPN & Browser Repair)";
             header.Font = new Font("Segoe UI", 13.5F, FontStyle.Bold);
             header.Location = new Point(20, 14);
-            header.Size = new Size(780, 28);
+            header.Size = new Size(820, 28);
             this.Controls.Add(header);
 
             statusLabel = new Label();
             statusLabel.Text = Program.IsAdministrator()
-                ? "Mode: Administrator (All NTP, DNS, Winsock, IPv6, TLS & Browser fixes active)"
-                : "Mode: Standard User (Restart as Administrator for full network & registry repairs)";
+                ? "Mode: Administrator (Full system, TLS, IPv6 binding, MTU, DNS, NTP & Browser repair enabled)"
+                : "Mode: Standard User - Restart as Administrator for full automated fixes!";
             statusLabel.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
             statusLabel.ForeColor = Program.IsAdministrator() ? Color.FromArgb(52, 211, 153) : Color.FromArgb(251, 191, 36);
             statusLabel.Location = new Point(20, 44);
-            statusLabel.Size = new Size(780, 20);
+            statusLabel.Size = new Size(820, 20);
             this.Controls.Add(statusLabel);
 
             btnScan = new Button();
-            btnScan.Text = "1. Deep Scan";
+            btnScan.Text = "1. Deep Root-Cause Scan";
             btnScan.Location = new Point(20, 76);
-            btnScan.Size = new Size(165, 38);
+            btnScan.Size = new Size(190, 38);
             btnScan.BackColor = Color.FromArgb(30, 41, 59);
             btnScan.ForeColor = Color.White;
             btnScan.FlatStyle = FlatStyle.Flat;
@@ -146,9 +201,9 @@ namespace CloudflareTurnstileDoctor
             this.Controls.Add(btnScan);
 
             btnFix = new Button();
-            btnFix.Text = "2. Auto-Fix Everything";
-            btnFix.Location = new Point(195, 76);
-            btnFix.Size = new Size(215, 38);
+            btnFix.Text = "2. Auto-Fix All Root Causes";
+            btnFix.Location = new Point(220, 76);
+            btnFix.Size = new Size(220, 38);
             btnFix.BackColor = Color.FromArgb(243, 128, 32);
             btnFix.ForeColor = Color.Black;
             btnFix.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
@@ -158,8 +213,8 @@ namespace CloudflareTurnstileDoctor
 
             btnCleanBrowser = new Button();
             btnCleanBrowser.Text = "Launch Clean Safe-Mode Browser";
-            btnCleanBrowser.Location = new Point(420, 76);
-            btnCleanBrowser.Size = new Size(225, 38);
+            btnCleanBrowser.Location = new Point(450, 76);
+            btnCleanBrowser.Size = new Size(235, 38);
             btnCleanBrowser.BackColor = Color.FromArgb(19, 26, 38);
             btnCleanBrowser.ForeColor = Color.FromArgb(226, 232, 240);
             btnCleanBrowser.FlatStyle = FlatStyle.Flat;
@@ -167,8 +222,8 @@ namespace CloudflareTurnstileDoctor
             this.Controls.Add(btnCleanBrowser);
 
             btnOpenBackup = new Button();
-            btnOpenBackup.Text = "Open Backup Folder";
-            btnOpenBackup.Location = new Point(655, 76);
+            btnOpenBackup.Text = "Backup / Restore";
+            btnOpenBackup.Location = new Point(695, 76);
             btnOpenBackup.Size = new Size(148, 38);
             btnOpenBackup.BackColor = Color.FromArgb(19, 26, 38);
             btnOpenBackup.ForeColor = Color.FromArgb(148, 163, 184);
@@ -176,27 +231,60 @@ namespace CloudflareTurnstileDoctor
             btnOpenBackup.Click += delegate { OpenBackupFolder(); };
             this.Controls.Add(btnOpenBackup);
 
+            chkKillBrowsers = new CheckBox();
+            chkKillBrowsers.Text = "Close browsers during repair (required to unlock cache & apply QUIC/DNS policy)";
+            chkKillBrowsers.Checked = true;
+            chkKillBrowsers.Location = new Point(20, 124);
+            chkKillBrowsers.Size = new Size(510, 22);
+            chkKillBrowsers.ForeColor = Color.FromArgb(203, 213, 225);
+            this.Controls.Add(chkKillBrowsers);
+
+            chkDisableIpv6 = new CheckBox();
+            chkDisableIpv6.Text = "Disable IPv6 on adapters (instant VPN leak fix)";
+            chkDisableIpv6.Checked = true;
+            chkDisableIpv6.Location = new Point(540, 124);
+            chkDisableIpv6.Size = new Size(310, 22);
+            chkDisableIpv6.ForeColor = Color.FromArgb(203, 213, 225);
+            this.Controls.Add(chkDisableIpv6);
+
+            chkAlignTimezone = new CheckBox();
+            chkAlignTimezone.Text = "Auto-align Windows Timezone to VPN/IP country (fixes VPN Geo-Timezone mismatch)";
+            chkAlignTimezone.Checked = true;
+            chkAlignTimezone.Location = new Point(20, 148);
+            chkAlignTimezone.Size = new Size(650, 22);
+            chkAlignTimezone.ForeColor = Color.FromArgb(203, 213, 225);
+            this.Controls.Add(chkAlignTimezone);
+
             Label urlLabel = new Label();
-            urlLabel.Text = "Test URL (for Safe-Mode Browser):";
+            urlLabel.Text = "Target URL:";
             urlLabel.Font = new Font("Segoe UI", 8.5F);
             urlLabel.ForeColor = Color.FromArgb(148, 163, 184);
-            urlLabel.Location = new Point(20, 126);
-            urlLabel.Size = new Size(200, 20);
+            urlLabel.Location = new Point(20, 180);
+            urlLabel.Size = new Size(85, 20);
             this.Controls.Add(urlLabel);
 
             urlInput = new TextBox();
             urlInput.Text = "https://cloudflare.com/cdn-cgi/trace";
-            urlInput.Location = new Point(225, 123);
-            urlInput.Size = new Size(578, 24);
+            urlInput.Location = new Point(110, 177);
+            urlInput.Size = new Size(733, 24);
             urlInput.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             urlInput.BackColor = Color.FromArgb(19, 26, 38);
             urlInput.ForeColor = Color.White;
             urlInput.BorderStyle = BorderStyle.FixedSingle;
             this.Controls.Add(urlInput);
 
+            verdictLabel = new Label();
+            verdictLabel.Text = "Status: Waiting for scan. Click [2. Auto-Fix All Root Causes] to run full diagnostics & repair.";
+            verdictLabel.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            verdictLabel.ForeColor = Color.FromArgb(243, 128, 32);
+            verdictLabel.Location = new Point(20, 208);
+            verdictLabel.Size = new Size(823, 22);
+            verdictLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            this.Controls.Add(verdictLabel);
+
             progressBar = new ProgressBar();
-            progressBar.Location = new Point(20, 156);
-            progressBar.Size = new Size(783, 10);
+            progressBar.Location = new Point(20, 234);
+            progressBar.Size = new Size(823, 10);
             progressBar.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             progressBar.Minimum = 0;
             progressBar.Maximum = 100;
@@ -206,8 +294,8 @@ namespace CloudflareTurnstileDoctor
             logBox.Multiline = true;
             logBox.ScrollBars = ScrollBars.Vertical;
             logBox.ReadOnly = true;
-            logBox.Location = new Point(20, 174);
-            logBox.Size = new Size(783, 408);
+            logBox.Location = new Point(20, 252);
+            logBox.Size = new Size(823, 392);
             logBox.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             logBox.BackColor = Color.FromArgb(15, 20, 30);
             logBox.ForeColor = Color.FromArgb(226, 232, 240);
@@ -216,7 +304,8 @@ namespace CloudflareTurnstileDoctor
 
             this.Shown += delegate
             {
-                Log("Ready. Click [2. Auto-Fix Everything] to scan, repair, and verify automatically.", "INFO");
+                Log("Cloudflare Turnstile Doctor v3.0 initialized.", "INFO");
+                Log("Click [1. Deep Root-Cause Scan] to inspect TLS/JA4, IP stability, DNS hijacking, clock, MTU, and browser profiles.", "INFO");
             };
         }
 
@@ -227,6 +316,18 @@ namespace CloudflareTurnstileDoctor
             if (!raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !raw.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 return "https://" + raw;
             return raw;
+        }
+
+        private void SetVerdict(string text, Color color)
+        {
+            if (this.IsDisposed) return;
+            if (this.InvokeRequired)
+            {
+                this.BeginInvoke(new MethodInvoker(delegate { SetVerdict(text, color); }));
+                return;
+            }
+            verdictLabel.Text = text;
+            verdictLabel.ForeColor = color;
         }
 
         private void SetProgress(int value)
@@ -258,14 +359,17 @@ namespace CloudflareTurnstileDoctor
             isBusy = true;
             SetUiEnabled(false);
             SetProgress(5);
+            bool killBrowsers = chkKillBrowsers.Checked;
+            bool disableIpv6 = chkDisableIpv6.Checked;
+            bool alignTz = chkAlignTimezone.Checked;
             Thread t = new Thread(delegate()
             {
                 try
                 {
-                    RunScan();
+                    RunDeepScan();
                     if (applyFixes)
                     {
-                        RunAutoFix();
+                        RunAutoFix(killBrowsers, disableIpv6, alignTz);
                     }
                     SetProgress(100);
                 }
@@ -304,6 +408,11 @@ namespace CloudflareTurnstileDoctor
                     "echo Restoring CloudflareDoctor backups...",
                     "if exist \"%~dp0hosts.bak\" copy /y \"%~dp0hosts.bak\" \"%SystemRoot%\\System32\\drivers\\etc\\hosts\"",
                     "if exist \"%~dp0internet_settings.reg\" reg import \"%~dp0internet_settings.reg\"",
+                    "powershell -NoProfile -Command \"Enable-NetAdapterBinding -Name '*' -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue\"",
+                    "reg delete \"HKLM\\SOFTWARE\\Policies\\Google\\Chrome\" /v QuicAllowed /f 2>nul",
+                    "reg delete \"HKLM\\SOFTWARE\\Policies\\Google\\Chrome\" /v BuiltInDnsClientEnabled /f 2>nul",
+                    "reg delete \"HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\" /v QuicAllowed /f 2>nul",
+                    "reg delete \"HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\" /v BuiltInDnsClientEnabled /f 2>nul",
                     "ipconfig /flushdns",
                     "echo Backup restored.",
                     "pause"
@@ -370,6 +479,7 @@ namespace CloudflareTurnstileDoctor
         {
             try
             {
+                NativeMethods.EnableSystemTimePrivilege();
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://cloudflare.com/cdn-cgi/trace");
                 req.Timeout = 8000;
                 req.Method = "HEAD";
@@ -397,94 +507,256 @@ namespace CloudflareTurnstileDoctor
             return false;
         }
 
-        private void RunScan()
+        private string FetchTrace(bool bypassProxy, out string dateHdr)
         {
-            Log("=== Starting Deep Windows & Browser Cloudflare Turnstile Scan ===", "SCAN");
-            int issues = 0;
-            SetProgress(10);
-
-            // 1. Time drift & Cloudflare edge trace
+            dateHdr = null;
             try
             {
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://cloudflare.com/cdn-cgi/trace");
-                req.Timeout = 8000;
-                req.UserAgent = "CloudflareTurnstileDoctor/2.0";
+                req.Timeout = 7000;
+                req.UserAgent = "CloudflareTurnstileDoctor/3.0";
+                if (bypassProxy) req.Proxy = null;
                 using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
                 {
-                    string dateHdr = resp.Headers["Date"];
-                    DateTimeOffset serverUtc;
-                    if (!string.IsNullOrEmpty(dateHdr) && DateTimeOffset.TryParse(dateHdr, out serverUtc))
-                    {
-                        double drift = Math.Abs((DateTime.UtcNow - serverUtc.UtcDateTime).TotalSeconds);
-                        Log(string.Format("Clock drift vs Cloudflare edge: {0:0.00}s", drift), drift > 15 ? "WARN" : "OK");
-                        if (drift > 15) issues++;
-                    }
+                    dateHdr = resp.Headers["Date"];
                     using (StreamReader sr = new StreamReader(resp.GetResponseStream()))
                     {
-                        string trace = sr.ReadToEnd();
-                        Match ipM = Regex.Match(trace, @"^ip=(.+)$", RegexOptions.Multiline);
-                        Match locM = Regex.Match(trace, @"^loc=(.+)$", RegexOptions.Multiline);
-                        Match coloM = Regex.Match(trace, @"^colo=(.+)$", RegexOptions.Multiline);
-                        Match warpM = Regex.Match(trace, @"^warp=(.+)$", RegexOptions.Multiline);
-                        Log(string.Format("Edge Trace -> IP: {0} | Country: {1} | Colo: {2} | WARP: {3}",
-                            ipM.Success ? ipM.Groups[1].Value.Trim() : "?",
-                            locM.Success ? locM.Groups[1].Value.Trim() : "?",
-                            coloM.Success ? coloM.Groups[1].Value.Trim() : "?",
-                            warpM.Success ? warpM.Groups[1].Value.Trim() : "?"), "INFO");
+                        return sr.ReadToEnd();
+                    }
+                }
+            }
+            catch { return null; }
+        }
+
+        private string ExtractTraceField(string trace, string key)
+        {
+            if (string.IsNullOrEmpty(trace)) return "";
+            Match m = Regex.Match(trace, "^" + Regex.Escape(key) + "=(.+)$", RegexOptions.Multiline);
+            return m.Success ? m.Groups[1].Value.Trim() : "";
+        }
+
+        private List<string> QueryDoH1111(string host)
+        {
+            List<string> ips = new List<string>();
+            try
+            {
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://1.1.1.1/dns-query?name=" + host + "&type=A");
+                req.Accept = "application/dns-json";
+                req.Timeout = 6000;
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (StreamReader sr = new StreamReader(resp.GetResponseStream()))
+                {
+                    string json = sr.ReadToEnd();
+                    MatchCollection mc = Regex.Matches(json, @"""data""\s*:\s*""(\d+\.\d+\.\d+\.\d+)""");
+                    foreach (Match m in mc)
+                    {
+                        ips.Add(m.Groups[1].Value);
+                    }
+                }
+            }
+            catch { }
+            return ips;
+        }
+
+        private void CheckLiveTlsCertificate()
+        {
+            try
+            {
+                using (TcpClient client = new TcpClient())
+                {
+                    IAsyncResult ar = client.BeginConnect("challenges.cloudflare.com", 443, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(6000, false))
+                    {
+                        Log("TCP 443 connect timeout to challenges.cloudflare.com", "FAIL");
+                        rootCauses.Add("TCP_443_BLOCKED: Port 443 to challenges.cloudflare.com timed out.");
+                        return;
+                    }
+                    client.EndConnect(ar);
+                    using (SslStream ssl = new SslStream(client.GetStream(), false, delegate { return true; }))
+                    {
+                        ssl.AuthenticateAsClient("challenges.cloudflare.com", null, (SslProtocols)3072, false);
+                        X509Certificate remoteCert = ssl.RemoteCertificate;
+                        if (remoteCert != null)
+                        {
+                            X509Certificate2 cert2 = new X509Certificate2(remoteCert);
+                            string issuer = cert2.Issuer ?? "";
+                            Log("Live TLS Handshake -> Protocol: " + ssl.SslProtocol + " | Issuer: " + issuer, "INFO");
+                            if (Regex.IsMatch(issuer, "Kaspersky|ESET|Avast|AVG|Bitdefender|AdGuard|Fiddler|Charles|mitmproxy|Fortinet|Zscaler|Forcepoint", RegexOptions.IgnoreCase))
+                            {
+                                Log("CRITICAL ROOT CAUSE: Live TLS traffic is intercepted (MITM) by: " + issuer, "FAIL");
+                                rootCauses.Add("TLS_MITM_INTERCEPTION (" + issuer + "): Antivirus/AdGuard/Proxy is decrypting HTTPS and altering browser TLS JA4 fingerprint -> Turnstile returns Verification failed!");
+                            }
+                            else if (!Regex.IsMatch(issuer, "Google Trust|DigiCert|Sectigo|Cloudflare|Let's Encrypt|GlobalSign", RegexOptions.IgnoreCase))
+                            {
+                                Log("WARNING: Unexpected TLS certificate issuer: " + issuer, "WARN");
+                                rootCauses.Add("UNEXPECTED_TLS_ISSUER: " + issuer);
+                            }
+                        }
                     }
                 }
             }
             catch (Exception ex)
             {
-                Log("Cloudflare edge unreachable: " + ex.Message, "FAIL");
-                issues++;
+                Log("Live TLS handshake failed: " + ex.Message, "FAIL");
+                rootCauses.Add("TLS_HANDSHAKE_FAILED: " + ex.Message);
             }
+        }
+
+        private void CheckMtuPath()
+        {
+            try
+            {
+                using (Ping ping = new Ping())
+                {
+                    PingOptions opts = new PingOptions(64, true);
+                    int[] sizes = new int[] { 1472, 1400, 1360, 1280 };
+                    int bestPayload = 0;
+                    foreach (int sz in sizes)
+                    {
+                        byte[] buf = new byte[sz];
+                        PingReply reply = ping.Send("1.1.1.1", 2500, buf, opts);
+                        if (reply != null && reply.Status == IPStatus.Success)
+                        {
+                            bestPayload = sz;
+                            break;
+                        }
+                    }
+                    if (bestPayload > 0 && bestPayload < 1472)
+                    {
+                        recommendedMtu = bestPayload + 28;
+                        Log(string.Format("VPN/PPPoE MTU Fragmentation detected! Max unfragmented MTU = {0} (standard 1500 drops packets).", recommendedMtu), "WARN");
+                        rootCauses.Add("MTU_FRAGMENTATION: Network drops 1500-byte packets; clamping MTU to " + recommendedMtu + " fixes TLS stalls.");
+                    }
+                    else if (bestPayload == 1472)
+                    {
+                        Log("Path MTU check: 1500 bytes OK.", "OK");
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void CheckRunningInterferingSoftware()
+        {
+            string[] suspects = new string[] { "AdguardSvc", "Adguard", "avp", "ekrn", "Fiddler", "Charles", "Proxifier", "mitmproxy" };
+            foreach (string proc in suspects)
+            {
+                Process[] found = Process.GetProcessesByName(proc);
+                if (found != null && found.Length > 0)
+                {
+                    Log("Active SSL/Traffic filter process detected: " + proc + ".exe", "WARN");
+                    rootCauses.Add("INTERFERING_PROCESS: " + proc + ".exe may intercept HTTPS or alter TLS fingerprint.");
+                }
+            }
+        }
+
+        private void RunDeepScan()
+        {
+            rootCauses.Clear();
+            detectedEdgeCountry = "";
+            recommendedMtu = 0;
+            SetVerdict("Scanning network, TLS, VPN routing, clock, and browsers...", Color.FromArgb(243, 128, 32));
+            Log("=== Starting Deep Cloudflare Turnstile Root-Cause Scan ===", "SCAN");
+            SetProgress(10);
+
+            // 1. Live TLS Handshake & MITM Inspection
+            CheckLiveTlsCertificate();
             SetProgress(20);
 
-            // 2. DNS Hijacking / Poisoning check (System DNS vs 1.1.1.1 DoH)
+            // 2. Clock Drift + Split-Path / IP Rotation Detection (3 probes: system proxy x2 + direct x1)
+            string d1, d2, d3;
+            string t1 = FetchTrace(false, out d1);
+            string t2 = FetchTrace(false, out d2);
+            string tDirect = FetchTrace(true, out d3);
+
+            if (string.IsNullOrEmpty(t1))
+            {
+                Log("Failed to reach https://cloudflare.com/cdn-cgi/trace via system network.", "FAIL");
+                rootCauses.Add("CLOUDFLARE_EDGE_UNREACHABLE: System proxy, DNS, or firewall blocks Cloudflare.");
+            }
+            else
+            {
+                DateTimeOffset serverUtc;
+                if (!string.IsNullOrEmpty(d1) && DateTimeOffset.TryParse(d1, out serverUtc))
+                {
+                    double drift = Math.Abs((DateTime.UtcNow - serverUtc.UtcDateTime).TotalSeconds);
+                    Log(string.Format("System UTC Clock Drift: {0:0.00}s", drift), drift > 15 ? "FAIL" : "OK");
+                    if (drift > 15) rootCauses.Add(string.Format("CLOCK_DRIFT ({0:0.0}s): Turnstile tokens expire/fail when UTC clock is off.", drift));
+                }
+
+                string ip1 = ExtractTraceField(t1, "ip");
+                string ip2 = ExtractTraceField(t2, "ip");
+                string ipDir = ExtractTraceField(tDirect, "ip");
+                string loc = ExtractTraceField(t1, "loc");
+                string colo = ExtractTraceField(t1, "colo");
+                string warp = ExtractTraceField(t1, "warp");
+                detectedEdgeCountry = loc;
+
+                Log(string.Format("Edge Trace -> IP: {0} | Country: {1} | Colo: {2} | WARP: {3}", ip1, loc, colo, warp), "INFO");
+
+                if (!string.IsNullOrEmpty(ip2) && ip1 != ip2)
+                {
+                    Log(string.Format("CRITICAL ROOT CAUSE: Outbound IP rotated between requests ({0} -> {1})!", ip1, ip2), "FAIL");
+                    rootCauses.Add("IP_ROTATION_DETECTED: Your VPN/Proxy rotates outbound IPs per connection, causing instant Turnstile Verification failed!");
+                }
+                if (!string.IsNullOrEmpty(ipDir) && ip1 != ipDir)
+                {
+                    Log(string.Format("SPLIT-TUNNEL PROXY MISMATCH: Proxy IP ({0}) != Direct IP ({1})", ip1, ipDir), "WARN");
+                    rootCauses.Add("SPLIT_PROXY_MISMATCH: System proxy and direct traffic use different exit IPs.");
+                }
+                if (ip1.Contains(":"))
+                {
+                    Log("Outbound connection used IPv6 (" + ip1 + "). If your VPN only tunnels IPv4 or leaks IPv6, Turnstile fails.", "WARN");
+                    rootCauses.Add("IPV6_ACTIVE_IN_ROUTE: IPv6 route active alongside potential IPv4 VPN.");
+                }
+
+                // Check Timezone vs Edge Country plausibility
+                string tzId = TimeZoneInfo.Local.Id;
+                Log("Windows Timezone: " + tzId + " | Detected IP Country: " + loc, "INFO");
+                if (!string.IsNullOrEmpty(loc) && loc != "IR" && tzId.IndexOf("Iran", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    Log("TIMEZONE MISMATCH: Windows is on Iran Standard Time while IP is in " + loc + ".", "WARN");
+                    rootCauses.Add("GEO_TIMEZONE_MISMATCH: Windows timezone (" + tzId + ") does not match VPN exit country (" + loc + ").");
+                }
+            }
+            SetProgress(35);
+
+            // 3. System DNS vs 1.1.1.1 DoH Hijacking Check
+            List<string> dohIps = QueryDoH1111("challenges.cloudflare.com");
             try
             {
                 IPAddress[] sysIps = Dns.GetHostAddresses("challenges.cloudflare.com");
-                List<string> ipList = new List<string>();
-                bool hasV6 = false;
+                List<string> sysList = new List<string>();
+                bool matchedDoH = false;
                 foreach (IPAddress ip in sysIps)
                 {
-                    ipList.Add(ip.ToString());
-                    if (ip.AddressFamily == AddressFamily.InterNetworkV6) hasV6 = true;
-                    if (ip.ToString().StartsWith("10.10.34.") || ip.ToString() == "127.0.0.1" || ip.ToString() == "0.0.0.0")
+                    string s = ip.ToString();
+                    sysList.Add(s);
+                    if (s.StartsWith("10.10.34.") || s == "127.0.0.1" || s == "0.0.0.0")
                     {
-                        Log("DNS HIJACKING DETECTED for challenges.cloudflare.com -> " + ip.ToString(), "FAIL");
-                        issues++;
+                        Log("DNS POISONING / HIJACK: challenges.cloudflare.com resolved to bogus IP " + s, "FAIL");
+                        rootCauses.Add("DNS_HIJACKING: ISP/Hosts redirected challenges.cloudflare.com to " + s);
                     }
+                    if (dohIps.Contains(s)) matchedDoH = true;
                 }
-                Log("System DNS for challenges.cloudflare.com: " + string.Join(", ", ipList.ToArray()), "INFO");
-                if (hasV6) Log("IPv6 route present; VPN dual-stack mismatch possible if VPN is IPv4-only.", "WARN");
-            }
-            catch (Exception ex)
-            {
-                Log("System DNS failed for challenges.cloudflare.com: " + ex.Message, "FAIL");
-                issues++;
-            }
-
-            // 3. Direct Turnstile JS reachability
-            try
-            {
-                HttpWebRequest tReq = (HttpWebRequest)WebRequest.Create("https://challenges.cloudflare.com/turnstile/v0/api.js");
-                tReq.Method = "HEAD";
-                tReq.Timeout = 8000;
-                using (HttpWebResponse tResp = (HttpWebResponse)tReq.GetResponse())
+                Log("System DNS: [" + string.Join(", ", sysList.ToArray()) + "] | 1.1.1.1 DoH: [" + string.Join(", ", dohIps.ToArray()) + "]", "INFO");
+                if (dohIps.Count > 0 && !matchedDoH && !sysList[0].Contains(":"))
                 {
-                    Log("Turnstile API reachable: HTTP " + (int)tResp.StatusCode, "OK");
+                    Log("DNS mismatch between local DNS and 1.1.1.1 DoH (possible fake/stale DNS).", "WARN");
+                    rootCauses.Add("DNS_MISMATCH: Local DNS differs from Cloudflare 1.1.1.1.");
                 }
             }
             catch (Exception ex)
             {
-                Log("Turnstile API blocked/failed: " + ex.Message, "FAIL");
-                issues++;
+                Log("System DNS resolution failed: " + ex.Message, "FAIL");
+                rootCauses.Add("DNS_RESOLUTION_FAILED: " + ex.Message);
             }
-            SetProgress(30);
+            SetProgress(45);
 
-            // 4. Hosts file check
+            // 4. MTU Check, Hosts Check, Proxy Check, Interfering Processes
+            CheckMtuPath();
+            CheckRunningInterferingSoftware();
+
             string hostsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"drivers\etc\hosts");
             if (File.Exists(hostsPath))
             {
@@ -494,21 +766,11 @@ namespace CloudflareTurnstileDoctor
                     if (!trimmed.StartsWith("#") && trimmed.IndexOf("cloudflare", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         Log("Hosts override detected: " + trimmed, "WARN");
-                        issues++;
+                        rootCauses.Add("HOSTS_OVERRIDE: " + trimmed);
                     }
                 }
             }
 
-            // 5. Stale Windows / Env Proxy check
-            foreach (string envVar in new string[] { "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY" })
-            {
-                string val = Environment.GetEnvironmentVariable(envVar);
-                if (!string.IsNullOrEmpty(val))
-                {
-                    Log("Environment proxy variable active: " + envVar + "=" + val, "WARN");
-                    issues++;
-                }
-            }
             try
             {
                 using (RegistryKey rk = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings"))
@@ -520,58 +782,95 @@ namespace CloudflareTurnstileDoctor
                         object pac = rk.GetValue("AutoConfigURL");
                         if ((pe != null && Convert.ToInt32(pe) == 1) || pac != null)
                         {
-                            Log(string.Format("Windows Proxy/PAC active (Server={0}, PAC={1})", ps, pac), "WARN");
-                            issues++;
+                            Log(string.Format("Active Windows Proxy/PAC: Server={0}, PAC={1}", ps, pac), "WARN");
+                            rootCauses.Add("WINDOWS_PROXY_ACTIVE: " + (ps ?? pac));
                         }
                     }
                 }
             }
             catch { }
 
-            // 6. Antivirus SSL MITM root certificate check
-            try
-            {
-                X509Store store = new X509Store(StoreName.Root, StoreLocation.LocalMachine);
-                store.Open(OpenFlags.ReadOnly);
-                foreach (X509Certificate2 cert in store.Certificates)
-                {
-                    if (Regex.IsMatch(cert.Subject, "Kaspersky|ESET|Avast|AVG|Bitdefender|Fiddler|Charles|mitmproxy", RegexOptions.IgnoreCase))
-                    {
-                        Log("HTTPS SSL-Inspection Cert detected: " + cert.Subject + " -> Disable HTTPS Scanning for cloudflare.com if Turnstile keeps failing!", "WARN");
-                    }
-                }
-                store.Close();
-            }
-            catch { }
+            // 5. Browser Profile, Hardware Acceleration & Extension Scan (with _locales resolution)
+            ScanBrowsersAndExtensions();
+            SetProgress(55);
 
-            // 7. Browser extension audit
-            ScanExtensions();
-            SetProgress(45);
-            Log(string.Format("Scan finished: {0} direct anomaly(ies) detected.", issues), issues > 0 ? "WARN" : "OK");
+            if (rootCauses.Count == 0)
+            {
+                Log("No external system blocks found. Issue is likely browser profile cache/QUIC/IP reputation.", "OK");
+                SetVerdict("Scan complete: System looks clean — Auto-Fix will clean browser caches, QUIC, and stack.", Color.FromArgb(52, 211, 153));
+            }
+            else
+            {
+                Log("=== ROOT CAUSE SUMMARY (" + rootCauses.Count + " findings) ===", "WARN");
+                foreach (string rc in rootCauses) Log(" -> " + rc, "WARN");
+                SetVerdict("Found " + rootCauses.Count + " root cause(s). See log and run Auto-Fix!", Color.FromArgb(251, 191, 36));
+            }
         }
 
-        private void ScanExtensions()
+        private string ResolveLocalizedExtensionName(string versionDir, string rawName)
+        {
+            if (string.IsNullOrEmpty(rawName) || !rawName.StartsWith("__MSG_")) return rawName;
+            try
+            {
+                string key = rawName.Replace("__MSG_", "").Replace("__", "").Trim();
+                string[] locales = new string[] { "en", "en_US", "fa" };
+                foreach (string loc in locales)
+                {
+                    string msgFile = Path.Combine(versionDir, @"_locales\" + loc + @"\messages.json");
+                    if (File.Exists(msgFile))
+                    {
+                        string txt = File.ReadAllText(msgFile);
+                        Match m = Regex.Match(txt, @"""" + Regex.Escape(key) + @"""\s*:\s*\{[^}]*?""message""\s*:\s*""([^""]+)""", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+                        if (m.Success) return m.Groups[1].Value;
+                    }
+                }
+            }
+            catch { }
+            return rawName;
+        }
+
+        private void ScanBrowsersAndExtensions()
         {
             string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string[] roots = new string[] {
-                Path.Combine(localApp, @"Google\Chrome\User Data\Default\Extensions"),
-                Path.Combine(localApp, @"Microsoft\Edge\User Data\Default\Extensions"),
-                Path.Combine(localApp, @"BraveSoftware\Brave-Browser\User Data\Default\Extensions")
+            string[] userRoots = new string[] {
+                Path.Combine(localApp, @"Google\Chrome\User Data"),
+                Path.Combine(localApp, @"Microsoft\Edge\User Data"),
+                Path.Combine(localApp, @"BraveSoftware\Brave-Browser\User Data")
             };
-            Regex rx = new Regex("Canvas|WebGL|Fingerprint|User-Agent|UserAgent|uBlock|AdGuard|Privacy Badger|Ghostery|NoScript|WebRTC|Spoof|Dark Reader|Tampermonkey", RegexOptions.IgnoreCase);
-            foreach (string root in roots)
+            Regex rxExt = new Regex("Canvas|WebGL|Fingerprint|User-Agent|UserAgent|uBlock|AdGuard|Privacy Badger|Ghostery|NoScript|WebRTC|Spoof|Dark Reader|Tampermonkey|Violentmonkey|Proxy|Switchy", RegexOptions.IgnoreCase);
+            foreach (string uRoot in userRoots)
             {
-                if (!Directory.Exists(root)) continue;
+                if (!Directory.Exists(uRoot)) continue;
+                string localState = Path.Combine(uRoot, "Local State");
+                if (File.Exists(localState))
+                {
+                    try
+                    {
+                        string ls = File.ReadAllText(localState);
+                        if (Regex.IsMatch(ls, @"""hardware_acceleration_mode""\s*:\s*\{\s*""enabled""\s*:\s*false"))
+                        {
+                            Log("Hardware Acceleration is DISABLED in " + uRoot + " (causes software WebGL -> Turnstile Fail!)", "FAIL");
+                            rootCauses.Add("HARDWARE_ACCEL_DISABLED in " + Path.GetFileName(Path.GetDirectoryName(uRoot)));
+                        }
+                    }
+                    catch { }
+                }
+                string extRoot = Path.Combine(uRoot, @"Default\Extensions");
+                if (!Directory.Exists(extRoot)) continue;
                 try
                 {
-                    string[] manifests = Directory.GetFiles(root, "manifest.json", SearchOption.AllDirectories);
-                    foreach (string mf in manifests)
+                    foreach (string mf in Directory.GetFiles(extRoot, "manifest.json", SearchOption.AllDirectories))
                     {
                         string content = File.ReadAllText(mf);
                         Match m = Regex.Match(content, @"""name""\s*:\s*""([^""]+)""");
-                        if (m.Success && rx.IsMatch(m.Groups[1].Value))
+                        if (m.Success)
                         {
-                            Log("Extension that may break Turnstile: " + m.Groups[1].Value, "WARN");
+                            string resolved = ResolveLocalizedExtensionName(Path.GetDirectoryName(mf), m.Groups[1].Value);
+                            if (rxExt.IsMatch(resolved))
+                            {
+                                Log("Conflicting Extension in main profile: " + resolved, "WARN");
+                                rootCauses.Add("EXTENSION_CONFLICT: " + resolved);
+                            }
                         }
                     }
                 }
@@ -579,22 +878,52 @@ namespace CloudflareTurnstileDoctor
             }
         }
 
-        private void RunAutoFix()
+        private void AlignTimezoneToCountry(string isoCountry)
+        {
+            if (string.IsNullOrEmpty(isoCountry)) return;
+            Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            map["DE"] = "W. Europe Standard Time";
+            map["NL"] = "W. Europe Standard Time";
+            map["FR"] = "Romance Standard Time";
+            map["GB"] = "GMT Standard Time";
+            map["US"] = "Eastern Standard Time";
+            map["CA"] = "Eastern Standard Time";
+            map["TR"] = "Turkey Standard Time";
+            map["AE"] = "Arabian Standard Time";
+            map["SG"] = "Singapore Standard Time";
+            map["JP"] = "Tokyo Standard Time";
+            map["FI"] = "FLE Standard Time";
+            map["SE"] = "W. Europe Standard Time";
+            map["CH"] = "W. Europe Standard Time";
+            map["IR"] = "Iran Standard Time";
+            if (map.ContainsKey(isoCountry))
+            {
+                string targetTz = map[isoCountry];
+                if (!string.Equals(TimeZoneInfo.Local.Id, targetTz, StringComparison.OrdinalIgnoreCase))
+                {
+                    RunCmd("tzutil", "/s \"" + targetTz + "\"");
+                    Log("Aligned Windows Timezone to " + targetTz + " (matches IP country " + isoCountry + ").", "OK");
+                }
+            }
+        }
+
+        private void RunAutoFix(bool killBrowsers, bool disableIpv6, bool alignTimezone)
         {
             EnsureBackupDir();
-            Log("=== Applying Safe Automated Repairs (Backup: " + backupDir + ") ===", "INFO");
-            SetProgress(50);
-            Log("1. Syncing Windows Clock (W32Time + HTTPS UTC Fallback)...", "FIX");
+            Log("=== Starting Automated Deep Repair (Backup: " + backupDir + ") ===", "FIX");
+            SetVerdict("Applying automated system, network & browser repairs...", Color.FromArgb(243, 128, 32));
+            SetProgress(60);
+            Log("1. Calibrating Windows UTC Clock (SeSystemtimePrivilege + NTP)...", "FIX");
+            if (alignTimezone && !string.IsNullOrEmpty(detectedEdgeCountry))
+                AlignTimezoneToCountry(detectedEdgeCountry);
+            if (SyncClockViaHttpsHeader())
+                Log("Windows UTC clock calibrated to Cloudflare atomic edge time.", "OK");
             RunCmd("sc", "config w32time start= auto");
             RunCmd("net", "start w32time");
-            RunCmd("w32tm", "/config /manualpeerlist:\"time.cloudflare.com,0x8 time.windows.com,0x8 pool.ntp.org,0x8\" /syncfromflags:manual /reliable:YES /update");
+            RunCmd("w32tm", "/config /manualpeerlist:\"time.cloudflare.com,0x8 time.windows.com,0x8\" /syncfromflags:manual /reliable:YES /update");
             RunCmd("w32tm", "/resync /force");
-            if (SyncClockViaHttpsHeader())
-                Log("System UTC clock calibrated directly against Cloudflare edge header.", "OK");
-            else
-                Log("NTP sync executed.", "OK");
-            SetProgress(58);
-            Log("2. Cleaning Hosts overrides, flushing DNS & setting clean DNS...", "FIX");
+            SetProgress(66);
+            Log("2. Cleaning Hosts overrides, flushing DNS & enabling clean DNS + Win11 DoH...", "FIX");
             string hostsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"drivers\etc\hosts");
             if (File.Exists(hostsPath))
             {
@@ -608,32 +937,29 @@ namespace CloudflareTurnstileDoctor
                 File.WriteAllLines(hostsPath, kept.ToArray(), Encoding.ASCII);
             }
             RunCmd("ipconfig", "/flushdns");
-            RunCmd("powershell", "-NoProfile -Command \"Get-NetAdapter | Where-Object {$_.Status -eq 'Up' -and $_.InterfaceDescription -notmatch 'Loopback|TUN|TAP|WireGuard'} | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue }\"");
-            Log("Hosts cleaned & DNS updated to 1.1.1.1 / 1.0.0.1.", "OK");
-            SetProgress(66);
-            Log("3. Resetting Winsock, TCP/IP autotuning & stale proxy settings...", "FIX");
+            RunCmd("powershell", "-NoProfile -Command \"Get-NetAdapter | Where-Object {$_.Status -eq 'Up' -and $_.InterfaceDescription -notmatch 'Loopback|TUN|TAP|WireGuard|Wintun'} | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue }\"");
+            RunCmd("netsh", "dns add encryption server=1.1.1.1 dohtemplate=https://cloudflare-dns.com/dns-query autoupgrade=yes udpfallback=yes");
+            SetProgress(72);
+            Log("3. Repairing Winsock, TCP/IP autotuning, MTU & clearing stale proxies...", "FIX");
             RunCmd("reg", "export \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings\" \"" + Path.Combine(backupDir, "internet_settings.reg") + "\" /y");
             RunCmd("netsh", "winhttp reset proxy");
             RunCmd("netsh", "winsock reset");
             RunCmd("netsh", "int tcp set global autotuninglevel=normal");
-            try
+            if (recommendedMtu >= 1280 && recommendedMtu < 1500)
             {
-                using (RegistryKey rk = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings", true))
-                {
-                    if (rk != null)
-                    {
-                        rk.SetValue("ProxyEnable", 0, RegistryValueKind.DWord);
-                        rk.DeleteValue("AutoConfigURL", false);
-                    }
-                }
+                RunCmd("powershell", "-NoProfile -Command \"Get-NetAdapter | Where-Object {$_.Status -eq 'Up'} | Set-NetIPInterface -NlMtuBytes " + recommendedMtu + " -ErrorAction SilentlyContinue\"");
+                Log("Clamped interface MTU to " + recommendedMtu + " to stop VPN packet drops.", "OK");
             }
-            catch { }
-            Log("Winsock, TCP stack & stale proxy settings cleaned.", "OK");
-            SetProgress(74);
-            Log("4. Stopping IPv6/Teredo leaks & prioritizing IPv4...", "FIX");
+            SetProgress(78);
+            Log("4. Eliminating IPv6 Dual-Stack / Teredo / 6to4 leaks...", "FIX");
             RunCmd("netsh", "interface teredo set state disabled");
             RunCmd("netsh", "interface 6to4 set state disabled");
             RunCmd("netsh", "interface isatap set state disabled");
+            if (disableIpv6)
+            {
+                RunCmd("powershell", "-NoProfile -Command \"Disable-NetAdapterBinding -Name '*' -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue\"");
+                Log("IPv6 adapter bindings disabled immediately (prevents VPN IPv4/IPv6 split).", "OK");
+            }
             try
             {
                 using (RegistryKey rk6 = Registry.LocalMachine.CreateSubKey(@"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters"))
@@ -642,32 +968,36 @@ namespace CloudflareTurnstileDoctor
                 }
             }
             catch { }
-            Log("IPv4 prioritized (eliminates IPv4/IPv6 IP-mismatch loops on VPNs).", "OK");
-            SetProgress(80);
-            Log("5. Enabling SChannel TLS 1.2 & refreshing Root Certificates...", "FIX");
-            try
+            SetProgress(84);
+            Log("5. Ensuring SChannel TLS 1.2 / 1.3 & updating Root Certificates...", "FIX");
+            foreach (string tlsVer in new string[] { "TLS 1.2", "TLS 1.3" })
             {
-                using (RegistryKey tlsKey = Registry.LocalMachine.CreateSubKey(@"SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols\TLS 1.2\Client"))
+                try
                 {
-                    if (tlsKey != null)
+                    using (RegistryKey tlsKey = Registry.LocalMachine.CreateSubKey(@"SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL\Protocols\" + tlsVer + @"\Client"))
                     {
-                        tlsKey.SetValue("Enabled", 1, RegistryValueKind.DWord);
-                        tlsKey.SetValue("DisabledByDefault", 0, RegistryValueKind.DWord);
+                        if (tlsKey != null)
+                        {
+                            tlsKey.SetValue("Enabled", 1, RegistryValueKind.DWord);
+                            tlsKey.SetValue("DisabledByDefault", 0, RegistryValueKind.DWord);
+                        }
                     }
                 }
+                catch { }
             }
-            catch { }
             string sstFile = Path.Combine(backupDir, "roots.sst");
             RunCmd("certutil", "-generateSSTFromWU \"" + sstFile + "\"");
             if (File.Exists(sstFile)) RunCmd("certutil", "-addstore -f Root \"" + sstFile + "\"");
-            Log("TLS 1.2 & Root Certificates refreshed.", "OK");
-            SetProgress(86);
-            Log("6. Cleaning Browser Service Workers, Cloudflare Cache & disabling unstable QUIC...", "FIX");
-            foreach (string procName in new string[] { "chrome", "msedge", "brave", "opera", "vivaldi", "firefox" })
+            SetProgress(88);
+            Log("6. Repairing Browser Policies (QUIC=0, HWA=1), Service Workers & Cloudflare Cookies/Cache...", "FIX");
+            if (killBrowsers)
             {
-                foreach (Process p in Process.GetProcessesByName(procName))
+                foreach (string procName in new string[] { "chrome", "msedge", "brave", "opera", "vivaldi", "firefox" })
                 {
-                    try { p.Kill(); p.WaitForExit(3000); } catch { }
+                    foreach (Process p in Process.GetProcessesByName(procName))
+                    {
+                        try { p.Kill(); p.WaitForExit(3000); } catch { }
+                    }
                 }
             }
             string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -682,18 +1012,55 @@ namespace CloudflareTurnstileDoctor
             foreach (string uRoot in userRoots)
             {
                 if (!Directory.Exists(uRoot)) continue;
+                // Re-enable hardware acceleration in Local State if disabled
+                string localState = Path.Combine(uRoot, "Local State");
+                if (File.Exists(localState))
+                {
+                    try
+                    {
+                        string ls = File.ReadAllText(localState);
+                        string fixedLs = Regex.Replace(ls, @"(""hardware_acceleration_mode""\s*:\s*\{\s*""enabled""\s*:\s*)false", "$1true");
+                        if (fixedLs != ls) File.WriteAllText(localState, fixedLs, Encoding.UTF8);
+                    }
+                    catch { }
+                }
                 foreach (string profileDir in Directory.GetDirectories(uRoot))
                 {
                     string name = Path.GetFileName(profileDir);
                     if (name == "Default" || name.StartsWith("Profile "))
                     {
-                        string sw = Path.Combine(profileDir, @"Service Worker\CacheStorage");
-                        string swScript = Path.Combine(profileDir, @"Service Worker\ScriptCache");
-                        string cc = Path.Combine(profileDir, "Code Cache");
-                        try { if (Directory.Exists(sw)) Directory.Delete(sw, true); } catch { }
-                        try { if (Directory.Exists(swScript)) Directory.Delete(swScript, true); } catch { }
-                        try { if (Directory.Exists(cc)) Directory.Delete(cc, true); } catch { }
+                        string[] wipeDirs = new string[] {
+                            Path.Combine(profileDir, @"Service Worker\CacheStorage"),
+                            Path.Combine(profileDir, @"Service Worker\ScriptCache"),
+                            Path.Combine(profileDir, "Code Cache"),
+                            Path.Combine(profileDir, "GPUCache"),
+                            Path.Combine(profileDir, "DawnGraphiteCache"),
+                            Path.Combine(profileDir, "DawnWebGPUCache")
+                        };
+                        foreach (string wd in wipeDirs)
+                        {
+                            try { if (Directory.Exists(wd)) Directory.Delete(wd, true); } catch { }
+                        }
                     }
+                }
+            }
+            // Configure Firefox user.js to disable unstable HTTP/3 QUIC
+            string ffProfiles = Path.Combine(appData, @"Mozilla\Firefox\Profiles");
+            if (Directory.Exists(ffProfiles))
+            {
+                foreach (string ffProf in Directory.GetDirectories(ffProfiles))
+                {
+                    try
+                    {
+                        string userJs = Path.Combine(ffProf, "user.js");
+                        string existing = File.Exists(userJs) ? File.ReadAllText(userJs) : "";
+                        if (existing.IndexOf("network.http.http3.enabled", StringComparison.OrdinalIgnoreCase) < 0)
+                        {
+                            string rule = "user_pref(\"network.http.http3.enabled\", false);\r\nuser_pref(\"privacy.resistFingerprinting\", false);\r\n";
+                            File.AppendAllText(userJs, rule, Encoding.UTF8);
+                        }
+                    }
+                    catch { }
                 }
             }
             string[] policyKeys = new string[] {
@@ -708,28 +1075,46 @@ namespace CloudflareTurnstileDoctor
                 {
                     using (RegistryKey rk = Registry.LocalMachine.CreateSubKey(pk))
                     {
-                        if (rk != null) rk.SetValue("QuicAllowed", 0, RegistryValueKind.DWord);
+                        if (rk != null)
+                        {
+                            rk.SetValue("QuicAllowed", 0, RegistryValueKind.DWord);
+                            rk.SetValue("BuiltInDnsClientEnabled", 0, RegistryValueKind.DWord);
+                        }
                     }
                 }
                 catch { }
             }
-            Log("Browser caches cleared & HTTP/3 QUIC policy disabled (forces stable TCP/TLS).", "OK");
+            Log("Browser caches, GPU caches, QUIC, and BuiltInDnsClient policies repaired.", "OK");
             SetProgress(94);
-            Log("=== Post-Repair Verification ===", "INFO");
+            Log("=== Post-Repair Deep Verification ===", "INFO");
             try
             {
                 HttpWebRequest vReq = (HttpWebRequest)WebRequest.Create("https://challenges.cloudflare.com/turnstile/v0/api.js");
                 vReq.Timeout = 8000;
                 using (HttpWebResponse vResp = (HttpWebResponse)vReq.GetResponse())
                 {
-                    Log("VERIFIED: challenges.cloudflare.com returned HTTP " + (int)vResp.StatusCode, "OK");
+                    Log("VERIFIED: Turnstile API responded HTTP " + (int)vResp.StatusCode, "OK");
                 }
             }
             catch (Exception ex)
             {
-                Log("Verification warning: " + ex.Message + " -> Try toggling VPN server or disabling AV HTTPS scan.", "WARN");
+                Log("Verification check warning: " + ex.Message, "WARN");
             }
-            Log("Done! Restart your main browser OR click [Launch Clean Safe-Mode Browser] to test immediately.", "OK");
+
+            bool hasUnfixableExternal = false;
+            foreach (string rc in rootCauses)
+            {
+                if (rc.StartsWith("TLS_MITM_INTERCEPTION") || rc.StartsWith("IP_ROTATION_DETECTED") || rc.StartsWith("EXTENSION_CONFLICT"))
+                    hasUnfixableExternal = true;
+            }
+            if (hasUnfixableExternal)
+            {
+                SetVerdict("Repairs applied! NOTE: Check external Antivirus SSL Scan / VPN IP Rotation / Extensions shown in log; Safe-Mode Browser bypasses extensions.", Color.FromArgb(251, 191, 36));
+            }
+            else
+            {
+                SetVerdict("All system & browser repairs completed! Test your site in the Clean Safe-Mode Browser or restarted browser.", Color.FromArgb(52, 211, 153));
+            }
             LaunchCleanTestBrowser(GetTargetUrl());
         }
 

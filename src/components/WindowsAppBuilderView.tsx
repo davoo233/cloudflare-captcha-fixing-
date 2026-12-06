@@ -40,7 +40,7 @@ export function WindowsAppBuilderView({
   const [browserTarget, setBrowserTarget] = useState<BrowserTarget>('all');
   const [executionMode, setExecutionMode] = useState<ExecutionMode>('gui');
   const [dnsProvider, setDnsProvider] = useState<'cloudflare' | 'google'>('cloudflare');
-  const [closeBrowsersAutomatically, setCloseBrowsersAutomatically] = useState(false);
+  const [closeBrowsersAutomatically, setCloseBrowsersAutomatically] = useState(true);
   const [launchCleanBrowserTest, setLaunchCleanBrowserTest] = useState(true);
   const [previewMode, setPreviewMode] = useState<'csharp' | 'powershell' | 'github'>('csharp');
   const [copiedCode, setCopiedCode] = useState(false);
@@ -139,19 +139,20 @@ export function WindowsAppBuilderView({
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2 max-w-2xl">
             <p className="text-xs font-medium text-slate-400">
-              اپلیکیشن بومی C# ویندوز · کامپایل خودکار به فایل پورتابل EXE روی ویندوز بدون نیاز به نصب SDK
+              v3.0 · Deep Root-Cause Analyzer for Verification failed (TLS/MITM, IP Rotation, DoH, MTU, Timezone &amp; Browsers)
             </p>
             <h1 className="text-2xl font-bold text-white [text-wrap:balance]">
-              دریافت اپلیکیشن پورتابل ویندوز (C# / .bat) و فایل ریلیز گیتهاب
+              Download Portable Windows App (C# / .bat) &amp; GitHub Release Workflow
             </h1>
             <p className="text-sm leading-7 text-slate-300">
-              فایل <span className="font-mono text-slate-200" dir="ltr">CloudflareDoctor_Portable_CS.bat</span>{' '}
-              یک فایل تکی و پورتابل است که کد کامل سی‌شارپ (WinForms) را با کامپایلر داخلی ویندوز
-              به فایل بومی <span className="font-mono text-slate-200" dir="ltr">CloudflareDoctor.exe</span>{' '}
-              تبدیل و اجرا می‌کند. برای انتشار خودکار در گیتهاب خودتان نیز می‌توانید دو فایل{' '}
-              <span className="font-mono text-slate-200" dir="ltr">CloudflareDoctor.cs</span> و{' '}
-              <span className="font-mono text-slate-200" dir="ltr">release.yml</span> را در مخزن
-              قرار دهید.
+              <span className="font-mono text-slate-200">CloudflareDoctor_Portable_CS.bat</span>{' '}
+              compiles the native C# WinForms desktop application using Windows&apos;s built-in
+              .NET compiler into <span className="font-mono text-slate-200">CloudflareDoctor.exe</span>{' '}
+              with zero SDK installation. Running with Administrator privileges, it detects and
+              automatically fixes real causes of{' '}
+              <span className="font-mono text-slate-200">Verification failed</span> (antivirus HTTPS
+              MITM interception, IPv6/VPN leaks, DNS poisoning, timezone skew, disabled hardware
+              acceleration, and extensions) with automatic backup &amp; restore.
             </p>
           </div>
 
@@ -163,7 +164,7 @@ export function WindowsAppBuilderView({
               className="inline-flex items-center gap-2 rounded-lg bg-[#F38020] px-5 py-2.5 text-sm font-semibold text-slate-950 transition-colors duration-150 hover:bg-[#ff943b] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span>دانلود اپ پورتابل C# (.bat)</span>
+              <span>Download Portable C# App (.bat)</span>
             </button>
 
             <button
@@ -173,7 +174,7 @@ export function WindowsAppBuilderView({
               className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0F17] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/30 hover:text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Code2 className="h-4 w-4" aria-hidden="true" />
-              <span>سورس سی‌شارپ (.cs)</span>
+              <span>C# Source (.cs)</span>
             </button>
 
             <button
@@ -183,7 +184,7 @@ export function WindowsAppBuilderView({
               className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0F17] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/30 hover:text-white disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Terminal className="h-4 w-4" aria-hidden="true" />
-              <span>نسخه PowerShell (.bat)</span>
+              <span>PowerShell Edition (.bat)</span>
             </button>
 
             <button
@@ -192,7 +193,7 @@ export function WindowsAppBuilderView({
               className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0F17] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/30 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
             >
               <GitBranch className="h-4 w-4" aria-hidden="true" />
-              <span>ورک‌فلو ریلیز گیتهاب (.yml)</span>
+              <span>GitHub Release Workflow (.yml)</span>
             </button>
 
             <button
@@ -200,16 +201,15 @@ export function WindowsAppBuilderView({
               onClick={handleDownloadCleanBrowser}
               className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0B0F17] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors duration-150 hover:border-white/30 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>تست مرورگر تمیز (.bat)</span>
+              <span>Clean Safe-Mode Browser (.bat)</span>
             </button>
           </div>
         </div>
 
         {lastDownloaded && (
           <p className="text-xs font-medium text-emerald-400" role="status">
-            فایل <span className="font-mono" dir="ltr">{lastDownloaded}</span> دانلود شد. برای اجرای
-            اپ ویندوزی، روی فایل <span className="font-mono" dir="ltr">.bat</span> دابل‌کلیک کنید تا
-            پنجره برنامه باز شود.
+            Downloaded <span className="font-mono">{lastDownloaded}</span>. Double-click the{' '}
+            <span className="font-mono">.bat</span> file on Windows to launch the native utility.
           </p>
         )}
       </section>
@@ -220,9 +220,9 @@ export function WindowsAppBuilderView({
         <section className="lg:col-span-7 rounded-xl border border-white/[0.08] bg-[#131A26]">
           <div className="flex items-center justify-between border-b border-white/[0.06] px-6 py-4">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-white">ماژول‌های اسکن و تعمیر خودکار</h2>
+              <h2 className="text-sm font-semibold text-white">Automated Diagnostic &amp; Repair Modules</h2>
               <span className="text-xs text-slate-400 tabular-nums">
-                ({selectedModules.length} از {REPAIR_MODULES.length} فعال)
+                ({selectedModules.length} of {REPAIR_MODULES.length} active)
               </span>
             </div>
             <button
@@ -230,7 +230,7 @@ export function WindowsAppBuilderView({
               onClick={handleToggleAll}
               className="text-xs font-medium text-[#F38020] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {allSelected ? 'فقط ماژول‌های ضروری' : 'انتخاب همه ماژول‌ها'}
+              {allSelected ? 'Essential modules only' : 'Select all modules'}
             </button>
           </div>
 
@@ -264,11 +264,11 @@ export function WindowsAppBuilderView({
         {/* Runtime Options & Live Preview */}
         <section className="lg:col-span-5 space-y-6">
           <div className="rounded-xl border border-white/[0.08] bg-[#131A26] p-6 space-y-5">
-            <h2 className="text-sm font-semibold text-white">تنظیمات اجرای اپ ویندوز</h2>
+            <h2 className="text-sm font-semibold text-white">Windows App Runtime Options</h2>
 
             <div className="space-y-2">
               <label htmlFor="exec-mode" className="block text-xs font-medium text-slate-300">
-                حالت رابط کاربری در ویندوز
+                Windows Interface Mode
               </label>
               <select
                 id="exec-mode"
@@ -276,14 +276,14 @@ export function WindowsAppBuilderView({
                 onChange={(e) => setExecutionMode(e.target.value as ExecutionMode)}
                 className="w-full rounded-lg border border-white/10 bg-[#0B0F17] px-3 py-2 text-sm text-white focus:border-[#F38020] focus:outline-none"
               >
-                <option value="gui">پنجره گرافیکی دسکتاپ ویندوز (WinForms GUI)</option>
-                <option value="auto_cli">اجرای خودکار فوری در ترمینال (One-Click CLI)</option>
+                <option value="gui">Native Windows Desktop GUI (WinForms)</option>
+                <option value="auto_cli">One-Click Automatic Console Execution (CLI)</option>
               </select>
             </div>
 
             <div className="space-y-2">
               <label htmlFor="browser-target" className="block text-xs font-medium text-slate-300">
-                مرورگر هدف برای پاک‌سازی کش کلادفلار و QUIC
+                Target Browser for Cache &amp; QUIC Policy Repair
               </label>
               <select
                 id="browser-target"
@@ -291,7 +291,7 @@ export function WindowsAppBuilderView({
                 onChange={(e) => setBrowserTarget(e.target.value as BrowserTarget)}
                 className="w-full rounded-lg border border-white/10 bg-[#0B0F17] px-3 py-2 text-sm text-white focus:border-[#F38020] focus:outline-none"
               >
-                <option value="all">همه مرورگرها (Chrome, Edge, Brave, Firefox)</option>
+                <option value="all">All Browsers (Chrome, Edge, Brave, Firefox)</option>
                 <option value="chrome">Google Chrome</option>
                 <option value="edge">Microsoft Edge</option>
                 <option value="brave">Brave Browser</option>
@@ -301,7 +301,7 @@ export function WindowsAppBuilderView({
 
             <div className="space-y-2">
               <label htmlFor="dns-provider" className="block text-xs font-medium text-slate-300">
-                سرویس‌دهنده DNS جایگزین
+                Clean Upstream DNS Provider
               </label>
               <select
                 id="dns-provider"
@@ -322,7 +322,7 @@ export function WindowsAppBuilderView({
                   onChange={(e) => setCloseBrowsersAutomatically(e.target.checked)}
                   className="h-4 w-4 rounded border-white/20 bg-[#0B0F17] accent-[#F38020]"
                 />
-                <span>بستن خودکار مرورگرهای باز هنگام تعمیر کش (توصیه می‌شود)</span>
+                <span>Close running browsers during cache &amp; policy repair (recommended)</span>
               </label>
 
               <label className="flex items-center gap-3 text-xs text-slate-300 cursor-pointer">
@@ -332,7 +332,7 @@ export function WindowsAppBuilderView({
                   onChange={(e) => setLaunchCleanBrowserTest(e.target.checked)}
                   className="h-4 w-4 rounded border-white/20 bg-[#0B0F17] accent-[#F38020]"
                 />
-                <span>باز کردن پنجره تست تمیز (بدون افزونه) پس از پایان تعمیر</span>
+                <span>Launch clean Safe-Mode browser window after repair finishes</span>
               </label>
             </div>
           </div>
@@ -377,26 +377,23 @@ export function WindowsAppBuilderView({
               <button
                 type="button"
                 onClick={handleCopyScript}
-                aria-label="کپی کد پیش‌نمایش"
+                aria-label="Copy source code preview"
                 className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white cursor-pointer whitespace-nowrap"
               >
                 {copiedCode ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                    <span className="text-emerald-400">کپی شد</span>
+                    <span className="text-emerald-400">Copied</span>
                   </>
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>کپی کد</span>
+                    <span>Copy code</span>
                   </>
                 )}
               </button>
             </div>
-            <pre
-              dir="ltr"
-              className="max-h-72 overflow-auto p-4 font-mono text-[11px] leading-5 text-slate-300 bg-[#0B0F17]"
-            >
+            <pre className="max-h-72 overflow-auto p-4 font-mono text-[11px] leading-5 text-slate-300 bg-[#0B0F17]">
               <code>{activePreviewCode}</code>
             </pre>
           </div>
@@ -404,8 +401,8 @@ export function WindowsAppBuilderView({
           <div className="flex items-start gap-3 rounded-xl border border-white/[0.08] bg-[#131A26] p-4 text-xs leading-6 text-slate-400">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#F38020]" aria-hidden="true" />
             <p>
-              اگر Windows Defender SmartScreen هنگام اجرای فایل‌های دانلودی هشدار داد، روی More info
-              و سپس Run anyway کلیک کنید (تمامی دستورات به صورت متن باز در بالا قابل بررسی هستند).
+              If Windows Defender SmartScreen prompts on an unsigned local build, click More info
+              and then Run anyway. All source code is open and inspectable above.
             </p>
           </div>
         </section>

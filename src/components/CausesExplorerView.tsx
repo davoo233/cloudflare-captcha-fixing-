@@ -8,11 +8,11 @@ interface CausesExplorerViewProps {
 }
 
 const DOMAIN_FILTERS: Array<{ id: CauseDomain; label: string }> = [
-  { id: 'all', label: 'همه دلایل' },
-  { id: 'network', label: 'شبکه، VPN و DNS' },
-  { id: 'browser', label: 'مرورگر و افزونه‌ها' },
-  { id: 'windows', label: 'ساعت و سیستم‌عامل' },
-  { id: 'security', label: 'آنتی‌ویروس و TLS' },
+  { id: 'all', label: 'All Causes' },
+  { id: 'network', label: 'Network, VPN & DNS' },
+  { id: 'browser', label: 'Browsers & Extensions' },
+  { id: 'windows', label: 'Clock & Windows OS' },
+  { id: 'security', label: 'Antivirus & TLS' },
 ];
 
 export function CausesExplorerView({ onSelectFixModule }: CausesExplorerViewProps) {
@@ -47,12 +47,12 @@ export function CausesExplorerView({ onSelectFixModule }: CausesExplorerViewProp
       <section className="rounded-xl border border-white/[0.08] bg-[#131A26] p-6 sm:p-8 space-y-6">
         <div className="space-y-2">
           <h1 className="text-2xl font-bold text-white [text-wrap:balance]">
-            مرجع تمام دلایل Fail شدن کپچای کلادفلار و راهکار دقیق هر کدام
+            Cloudflare Turnstile Failure Causes &amp; Targeted Fixes
           </h1>
           <p className="max-w-3xl text-sm leading-7 text-slate-300">
-            کلادفلار Turnstile به جای معماهای تصویری قدیمی، سلامت شبکه، TLS، ساعت سیستم و اصالت
-            محیط مرورگر را می‌سنجد. در فهرست زیر می‌توانید دلیل دقیق مشکل خود را پیدا کنید یا
-            مستقیماً ماژول تعمیر خودکار آن را به اپ ویندوز اضافه کنید.
+            Unlike legacy image puzzles, Cloudflare Turnstile validates network routing, TLS
+            fingerprints, system clock accuracy, and browser integrity. Browse the root causes below
+            or add their corresponding repair module directly to your Windows utility build.
           </p>
         </div>
 
@@ -77,14 +77,14 @@ export function CausesExplorerView({ onSelectFixModule }: CausesExplorerViewProp
 
           <div className="w-full md:w-72">
             <label htmlFor="cause-search" className="sr-only">
-              جستجو در دلایل خطا
+              Search failure causes
             </label>
             <input
               id="cause-search"
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="جستجو (مثلاً QUIC، ساعت، VPN، آنتی‌ویروس)..."
+              placeholder="Search (e.g., QUIC, clock, VPN, antivirus)..."
               className="w-full rounded-lg border border-white/10 bg-[#0B0F17] px-3.5 py-2 text-xs text-white placeholder:text-slate-500 focus:border-[#F38020] focus:outline-none"
             />
           </div>
@@ -93,7 +93,7 @@ export function CausesExplorerView({ onSelectFixModule }: CausesExplorerViewProp
 
       {filteredCauses.length === 0 ? (
         <section className="rounded-xl border border-white/[0.08] bg-[#131A26] p-8 text-center space-y-3">
-          <p className="text-sm font-medium text-white">موردی مطابق جستجوی شما یافت نشد.</p>
+          <p className="text-sm font-medium text-white">No causes matched your search.</p>
           <button
             type="button"
             onClick={() => {
@@ -102,7 +102,7 @@ export function CausesExplorerView({ onSelectFixModule }: CausesExplorerViewProp
             }}
             className="rounded-lg border border-white/15 px-4 py-2 text-xs text-slate-200 hover:text-white cursor-pointer"
           >
-            نمایش همه دلایل
+            Show all causes
           </button>
         </section>
       ) : (
@@ -114,7 +114,7 @@ export function CausesExplorerView({ onSelectFixModule }: CausesExplorerViewProp
                   <div className="text-xs text-slate-400">
                     <span>{String(idx + 1).padStart(2, '0')}</span>
                     <span aria-hidden="true"> · </span>
-                    <span>نشانه: {cause.symptomMatch}</span>
+                    <span>Symptom: {cause.symptomMatch}</span>
                   </div>
                   <h2 className="text-base font-semibold text-white">{cause.title}</h2>
                 </div>
@@ -125,31 +125,31 @@ export function CausesExplorerView({ onSelectFixModule }: CausesExplorerViewProp
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#F38020]/40 bg-[#F38020]/10 px-3 py-1.5 text-xs font-medium text-[#F38020] hover:bg-[#F38020]/20 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>افزودن به اپ ویندوز</span>
+                  <span>Add to Windows App</span>
                 </button>
               </div>
 
               <p className="text-sm leading-7 text-slate-300">{cause.whyItHappens}</p>
 
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#0B0F17] px-4 py-2.5">
-                <code dir="ltr" className="font-mono text-xs text-slate-200 break-all">
+                <code className="font-mono text-xs text-slate-200 break-all">
                   {cause.manualCommand}
                 </code>
                 <button
                   type="button"
                   onClick={() => handleCopyCommand(cause.id, cause.manualCommand)}
-                  aria-label={`کپی دستور ${cause.title}`}
+                  aria-label={`Copy command for ${cause.title}`}
                   className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {copiedId === cause.id ? (
                     <>
                       <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                      <span className="text-emerald-400">کپی شد</span>
+                      <span className="text-emerald-400">Copied</span>
                     </>
                   ) : (
                     <>
                       <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>کپی</span>
+                      <span>Copy</span>
                     </>
                   )}
                 </button>

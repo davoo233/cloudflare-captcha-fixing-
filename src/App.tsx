@@ -27,7 +27,7 @@ export default function App() {
   const handleRunScan = useCallback(async () => {
     setIsScanning(true);
     setActiveTab('diagnostic');
-    setProgressText('در حال شروع اسکن...');
+    setProgressText('Starting live diagnostic scan...');
     try {
       const bundle = await runFullLiveDiagnostic((msg) => setProgressText(msg));
       setScanResult(bundle);
@@ -37,7 +37,6 @@ export default function App() {
     }
   }, []);
 
-  // Automatically run an initial live scan if ?autostart=1 is present or on first load
   useEffect(() => {
     void handleRunScan();
   }, [handleRunScan]);
@@ -99,8 +98,8 @@ export default function App() {
 
       <footer className="border-t border-white/[0.06] py-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-xs text-slate-500">
-          <span>فیکس‌یار کلادفلار · ابزار عیب‌یابی و تولید اسکریپت تعمیر ویندوز</span>
-          <span>اسکن محلی بدون ارسال اطلاعات شخصی</span>
+          <span>Cloudflare Turnstile Doctor · Diagnostics &amp; Native Windows Repair Utility</span>
+          <span>Local environment scan · Zero personal data collected</span>
         </div>
       </footer>
     </div>

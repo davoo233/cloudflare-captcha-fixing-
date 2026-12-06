@@ -99,18 +99,19 @@ export function evaluateClockDrift(
   const absDriftSec = Math.abs(driftMs) / 1000;
 
   let status: DiagnosticStatus = 'pass';
-  let detail = 'ساعت سیستم شما با ساعت جهانی (UTC) هماهنگ است و باعث رد شدن توکن کلادفلار نمی‌شود.';
+  let detail =
+    'Your system clock matches Universal Coordinated Time (UTC) and will not invalidate Cloudflare tokens.';
   let recommendedModules: RepairModuleId[] = [];
 
   if (absDriftSec > 45) {
     status = 'fail';
     detail =
-      'اختلاف ساعت ویندوز بیش از ۴۵ ثانیه است. توکن‌های Turnstile کلادفلار به مهر زمانی (Timestamp) حساس هستند و با ساعت ناهماهنگ فوراً Fail می‌شوند.';
+      'System clock is off by more than 45 seconds. Cloudflare Turnstile tokens are timestamp-sensitive and immediately return Verification failed when the clock is skewed.';
     recommendedModules = ['ntp_clock_sync'];
   } else if (absDriftSec > 15) {
     status = 'warn';
     detail =
-      'اختلاف ساعت سیستم بین ۱۵ تا ۴۵ ثانیه است. همگام‌سازی NTP ویندوز برای جلوگیری از انقضای زودهنگام کپچا توصیه می‌شود.';
+      'System clock drift is between 15 and 45 seconds. Running Windows NTP sync is recommended to prevent premature challenge expiration.';
     recommendedModules = ['ntp_clock_sync'];
   }
 
@@ -118,7 +119,7 @@ export function evaluateClockDrift(
   return {
     id: 'clock-drift',
     category: 'clock',
-    title: 'همگام‌سازی ساعت و تایم‌استمپ سیستم',
+    title: 'System UTC Clock & Timestamp Sync',
     status,
     measuredValue: `${sign}${absDriftSec.toFixed(2)}s`,
     expectedValue: '< 15.00s',
@@ -138,12 +139,12 @@ export function evaluateBrowserChecks(
     checks.push({
       id: 'client-turnstile-script',
       category: 'network',
-      title: 'دسترسی مستقیم مرورگر به اسکریپت Turnstile',
+      title: 'Direct Browser Access to Turnstile Script',
       status: 'fail',
       measuredValue: 'Blocked / Failed',
       expectedValue: 'HTTP 200 (challenges.cloudflare.com)',
       detail:
-        'مرورگر نتوانست challenges.cloudflare.com/turnstile/v0/api.js را بارگذاری کند. علت معمولاً فایل Hosts، مسدودساز تبلیغات/اسکریپت (uBlock/AdGuard)، آنتی‌ویروس HTTPS یا اختلال DNS/Proxy است.',
+        'The browser could not load challenges.cloudflare.com/turnstile/v0/api.js. Common causes include hosts file overrides, aggressive ad/script blockers (uBlock/AdGuard), antivirus HTTPS scanning, or broken DNS/proxy settings.',
       recommendedModules: ['dns_hosts_clean', 'winsock_proxy_reset', 'tls_cert_repair', 'extension_audit'],
     });
   } else {
@@ -151,13 +152,13 @@ export function evaluateBrowserChecks(
     checks.push({
       id: 'client-turnstile-script',
       category: 'network',
-      title: 'دسترسی مستقیم مرورگر به اسکریپت Turnstile',
+      title: 'Direct Browser Access to Turnstile Script',
       status: slow ? 'warn' : 'pass',
       measuredValue: `${env.clientTurnstileLatencyMs ?? 0} ms`,
       expectedValue: '< 2500 ms',
       detail: slow
-        ? 'اسکریپت کلادفلار با تأخیر بالا بارگذاری شد؛ ممکن است روی Verifying... معطل بماند. بررسی QUIC/HTTP3 و DNS پیشنهاد می‌شود.'
-        : 'اسکریپت اصلی challenges.cloudflare.com بدون مسدودیت در مرورگر بارگذاری شد.',
+        ? 'The Cloudflare script loaded with high latency, which can stall challenges on Verifying... Disabling unstable QUIC/HTTP3 and setting clean DNS is recommended.'
+        : 'The challenges.cloudflare.com script loaded cleanly without blocking.',
       recommendedModules: slow ? ['dns_hosts_clean', 'browser_cache_quic'] : [],
     });
   }
@@ -166,13 +167,13 @@ export function evaluateBrowserChecks(
   checks.push({
     id: 'webdriver-flag',
     category: 'fingerprint',
-    title: 'پرچم اتوماسیون مرورگر (WebDriver)',
+    title: 'Browser Automation Flag (WebDriver)',
     status: env.webdriver ? 'fail' : 'pass',
     measuredValue: env.webdriver ? 'navigator.webdriver = true' : 'Normal Browser (false)',
     expectedValue: 'false',
     detail: env.webdriver
-      ? 'مرورگر در حالت کنترل خودکار (WebDriver) شناسایی شد. کلادفلار این نشست را ربات تشخیص داده و کپچا را Fail می‌کند.'
-      : 'نشانه اتوماسیون یا ربات‌بودن در شیء navigator مرورگر دیده نشد.',
+      ? 'Browser reported active automation control (WebDriver). Cloudflare automatically flags WebDriver sessions and rejects Turnstile challenges.'
+      : 'No automation or bot control flags detected in navigator.',
     recommendedModules: env.webdriver ? ['browser_cache_quic'] : [],
   });
 
@@ -185,13 +186,13 @@ export function evaluateBrowserChecks(
   checks.push({
     id: 'storage-cookies',
     category: 'storage',
-    title: 'کوکی‌ها و حافظه محلی مرورگر (Storage)',
+    title: 'Browser Cookies & Local Storage',
     status: storageOk ? 'pass' : 'fail',
     measuredValue: storageOk ? 'Cookies + Storage Active' : 'Restricted / Blocked',
     expectedValue: 'Enabled',
     detail: storageOk
-      ? 'کوکی، LocalStorage و IndexedDB فعال هستند و کلادفلار می‌تواند توکن cf_clearance را ذخیره کند.'
-      : 'مسدود بودن کوکی یا Storage (مثلاً حالت Strict / Incognito یا افزونه حریم خصوصی) باعث حلقه بی‌پایان Verifying... می‌شود.',
+      ? 'Cookies, LocalStorage, and IndexedDB are enabled so Cloudflare can store cf_clearance tokens.'
+      : 'Blocked cookies or storage (e.g., Strict privacy mode or tracker-blocking extensions) prevent Cloudflare from saving clearance tokens and cause verification loops.',
     recommendedModules: storageOk ? [] : ['browser_cache_quic', 'extension_audit'],
   });
 
@@ -199,27 +200,27 @@ export function evaluateBrowserChecks(
   const renderer = env.webglRenderer.trim() || 'Unavailable';
   const suspiciousRenderer = /swiftshader|llvmpipe|blocked|spoof/i.test(renderer);
   let fpStatus: DiagnosticStatus = 'pass';
-  let fpDetail = 'Canvas و WebGL بدون دستکاری یا مسدودسازی در دسترس هستند.';
+  let fpDetail = 'Canvas and WebGL graphics APIs are available without tampering.';
   let fpModules: RepairModuleId[] = [];
 
   if (!env.webglAvailable || !env.canvasHashOk) {
     fpStatus = 'fail';
     fpDetail =
-      'بخش Canvas یا WebGL مرورگر مسدود یا خراب است. افزونه‌های ضد-اثرانگشت (CanvasBlocker، Brave Shields Aggressive) باعث Fail شدن چالش کلادفلار می‌شوند.';
+      'Canvas or WebGL rendering is blocked or corrupted. Anti-fingerprinting extensions (CanvasBlocker, Aggressive Shields) frequently cause Cloudflare Turnstile Verification failed errors.';
     fpModules = ['extension_audit', 'browser_cache_quic'];
   } else if (suspiciousRenderer) {
     fpStatus = 'warn';
     fpDetail =
-      'رندرر نرم‌افزاری یا تغییریافته WebGL شناسایی شد. در ویندوز بهتر است شتاب‌سخت‌افزاری (Hardware Acceleration) مرورگر روشن باشد.';
+      'Software or modified WebGL renderer detected. On Windows, keeping Browser Hardware Acceleration enabled helps pass Turnstile hardware telemetry checks.';
     fpModules = ['browser_cache_quic', 'extension_audit'];
   }
 
   checks.push({
     id: 'canvas-webgl',
     category: 'fingerprint',
-    title: 'سلامت گرافیک WebGL و Canvas مرورگر',
+    title: 'WebGL & Canvas Graphics Integrity',
     status: fpStatus,
-    measuredValue: renderer.length > 36 ? `${renderer.slice(0, 35)}…` : renderer,
+    measuredValue: renderer.length > 36 ? `${renderer.slice(0, 35)}...` : renderer,
     expectedValue: 'Hardware GPU + Canvas OK',
     detail: fpDetail,
     recommendedModules: fpModules,
@@ -238,21 +239,21 @@ export function evaluateBrowserChecks(
   checks.push({
     id: 'ua-consistency',
     category: 'fingerprint',
-    title: 'تطابق User-Agent و هدرهای Client Hints',
+    title: 'User-Agent & Client Hints Consistency',
     status: uaConsistent ? 'pass' : 'fail',
     measuredValue: uaConsistent
       ? cleanHintPlatform || 'Consistent'
       : `Mismatch (${cleanHintPlatform || 'Header Altered'})`,
     expectedValue: 'Matching UA & Sec-CH-UA',
     detail: uaConsistent
-      ? 'مشخصات مرورگر در جاوااسکریپت با هدرهای ارسالی به سرور یکسان است.'
-      : 'تفاوت بین User-Agent مرورگر و هدرهای شبکه دیده شد (معمولاً ناشی از افزونه تغییر UA یا پراکسی دستکاری‌کننده هدر).',
+      ? 'Browser navigator identity matches HTTP request headers sent to the server.'
+      : 'Mismatch detected between JavaScript User-Agent and network headers (typically caused by UA-spoofing extensions or header-modifying proxies).',
     recommendedModules: uaConsistent ? [] : ['extension_audit', 'winsock_proxy_reset'],
   });
 
   // 6. Timezone vs Cloudflare Trace Country plausibility
   let tzStatus: DiagnosticStatus = 'pass';
-  let tzDetail = `منطقه زمانی مرورگر (${env.timezone}) بررسی شد.`;
+  let tzDetail = `Browser timezone (${env.timezone}) inspected.`;
   let tzModules: RepairModuleId[] = [];
   const country = env.clientTraceCountry || serverInspect?.cfIpCountry || '';
 
@@ -260,11 +261,11 @@ export function evaluateBrowserChecks(
     const isIranTz = env.timezone === 'Asia/Tehran';
     if (isIranTz && country !== 'IR') {
       tzStatus = 'warn';
-      tzDetail = `آی‌پی شما از کشور ${country} دیده می‌شود اما ساعت ویندوز روی Asia/Tehran است. این ناهماهنگی در برخی VPNها حساسیت کلادفلار را بالا می‌برد.`;
+      tzDetail = `Your exit IP resolves to ${country} while Windows timezone is set to Asia/Tehran. Geo-timezone mismatches can trigger stricter Turnstile risk scoring on VPNs.`;
       tzModules = ['ipv6_stabilize', 'ntp_clock_sync'];
     } else if (!isIranTz && country === 'IR') {
       tzStatus = 'warn';
-      tzDetail = `آی‌پی ایران (${country}) با منطقه زمانی ${env.timezone} هم‌خوانی ندارد؛ بهتر است منطقه زمانی ویندوز با شبکه هماهنگ باشد.`;
+      tzDetail = `Your exit IP region (${country}) does not match system timezone ${env.timezone}; aligning Windows timezone to your connection is recommended.`;
       tzModules = ['ntp_clock_sync'];
     }
   }
@@ -272,7 +273,7 @@ export function evaluateBrowserChecks(
   checks.push({
     id: 'timezone-geo',
     category: 'network',
-    title: 'تطابق منطقه زمانی سیستم با کشور آی‌پی',
+    title: 'System Timezone vs IP Region Alignment',
     status: tzStatus,
     measuredValue: country ? `${env.timezone} · IP: ${country}` : env.timezone,
     expectedValue: 'Aligned Timezone & IP Region',
@@ -293,15 +294,15 @@ export function evaluateServerProbe(probe: ServerProbeResult): DiagnosticCheck[]
   checks.push({
     id: 'server-cf-trace',
     category: 'network',
-    title: 'پاسخ سرویس مرکزی Cloudflare Trace',
+    title: 'Cloudflare Edge Trace Reachability',
     status: traceOk ? 'pass' : 'fail',
     measuredValue: traceOk
       ? `${probe.trace.latencyMs} ms · ${tlsVer} · colo=${probe.trace.data?.colo || '-'}`
       : `Error (${probe.trace.status})`,
     expectedValue: 'HTTP 200 + TLSv1.3',
     detail: traceOk
-      ? `اتصال به لبه کلادفلار برقرار است (وضعیت WARP: ${warpState}). اگر مرورگر شما خطا می‌دهد، مشکل در تنظیمات محلی ویندوز یا مرورگر است.`
-      : 'ارتباط با cdn-cgi/trace کلادفلار برقرار نشد. بررسی DNS، فیلترشکن و مسیر شبکه ضروری است.',
+      ? `Edge connection succeeded (WARP: ${warpState}). If Turnstile fails locally on Windows, inspect TLS interception, DNS hijacking, or browser profile state.`
+      : 'Could not reach cloudflare.com/cdn-cgi/trace. Verify DNS resolution, proxy rules, or VPN tunnel routing.',
     recommendedModules: traceOk ? [] : ['dns_hosts_clean', 'winsock_proxy_reset'],
   });
 
@@ -309,15 +310,15 @@ export function evaluateServerProbe(probe: ServerProbeResult): DiagnosticCheck[]
   checks.push({
     id: 'doh-resolution',
     category: 'network',
-    title: 'تفکیک DNS امن (1.1.1.1) برای دامنه کپچا',
+    title: 'Secure DNS (1.1.1.1 DoH) Resolution',
     status: probe.dnsOverHttps.ok && dohIps.length > 0 ? 'pass' : 'warn',
     measuredValue:
       dohIps.length > 0 ? dohIps.slice(0, 2).join(', ') : `Error (${probe.dnsOverHttps.latencyMs} ms)`,
     expectedValue: 'Valid Cloudflare Edge IP',
     detail:
       dohIps.length > 0
-        ? 'دامنه challenges.cloudflare.com از طریق 1.1.1.1 به درستی ترجمه می‌شود. در ویندوز ممکن است DNS پیش‌فرض ISP یا فایل Hosts آدرس اشتباه برگرداند.'
-        : 'بررسی DoH با اختلال مواجه شد؛ تنظیم DNS به 1.1.1.1 یا 8.8.8.8 در ویندوز توصیه می‌شود.',
+        ? 'challenges.cloudflare.com resolved properly via Cloudflare 1.1.1.1 DoH. Local Windows ISP DNS or Hosts overrides may still return invalid IPs unless repaired.'
+        : 'DoH verification encountered an error; configuring clean 1.1.1.1 or 8.8.8.8 DNS on Windows adapters is recommended.',
     recommendedModules: ['dns_hosts_clean'],
   });
 
@@ -341,7 +342,6 @@ export function synthesizeDiagnosis(
     }
   }
 
-  // Always include baseline repair modules matched to user's reported Turnstile symptom
   if (symptom === 'stuck_verifying') {
     moduleSet.add('browser_cache_quic');
     moduleSet.add('ipv6_stabilize');
@@ -360,9 +360,10 @@ export function synthesizeDiagnosis(
   const firstWarn = checks.find((c) => c.status === 'warn');
 
   let overallState: DiagnosisSummary['overallState'] = 'healthy';
-  let primarySuspectTitle = 'محیط فعلی این برگه سالم است — احتمال تداخل در سطح ویندوز یا پروفایل اصلی مرورگر';
+  let primarySuspectTitle =
+    'Current browser tab looks healthy — issue likely lives in Windows network stack, TLS inspection, or main profile';
   let primarySuspectReason =
-    'در تست زنده این صفحه خطای بحرانی دیده نشد؛ اما اگر در سایت‌های دیگر روی Verifying... گیر می‌کنید، معمولاً علت آن کش/Service Worker خراب کلادفلار، پروتکل QUIC، نشت IPv6 در VPN یا رهگیری HTTPS آنتی‌ویروس ویندوز است که اپلیکیشن ویندوز هر دو را خودکار رفع می‌کند.';
+    'No critical failure was observed inside this browser sandbox, so Turnstile failures on other sites are usually caused by Windows-level HTTPS/TLS MITM inspection, VPN IP rotation/IPv6 leaks, corrupted Service Workers, or conflicting extensions — all inspected by the Windows Doctor utility.';
 
   if (firstFail) {
     overallState = 'critical';
